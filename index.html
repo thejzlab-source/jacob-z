@@ -147,7 +147,7 @@
             </div>
         </section>
 
-        <!-- 1. Prominent Search / Barcode Scanner Bar -->
+         <!-- 1. Prominent Search / Barcode Scanner Bar -->
         <section class="relative">
             <div class="relative flex items-center">
                 <div class="absolute left-4 text-slate-400 pointer-events-none">
@@ -164,42 +164,6 @@
                     style="padding-left: 3.25rem;"
                 >
                 <div class="absolute right-3 flex items-center gap-1.5">
-                   <!-- ... existing code ... -->
-                    <button
-                        type="button"
-                        id="clear-search-btn"
-                        onclick="clearSearch()"
-                        class="hidden p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                        title="Clear search"
-                    >
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                    </button>
-                    <button
-                        type="button"
-                        onclick="openBarcodeScanner()"
-                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-xs transition-all"
-                        title="Scan Barcode with Camera"
-                    >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                        <span>Scan</span>
-                    </button>
-                </div>
-            </div>
-            <!-- ... existing code ... -->
-            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between shrink-0">
-                <button type="button" onclick="disconnectGoogleSheets()" class="text-xs font-bold text-red-500 hover:text-red-700">
-                    Disconnect URL
-                </button>
-                <button type="button" onclick="closeSheetsModal()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition-colors">
-                    Done
-                </button>
-            </div>
-        </div>
-    </div>
-
-
-          
- <div class="absolute right-3 flex items-center gap-1.5">
                     <button
                         type="button"
                         id="clear-search-btn"
