@@ -302,7 +302,18 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Barcode / SKU</label>
-                    <input type="text" id="form-barcode" placeholder="e.g., 480777027001" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 outline-none text-sm font-mono">
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="form-barcode" placeholder="e.g., 480777027001" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 outline-none text-sm font-mono">
+                        <button
+                            type="button"
+                            onclick="openBarcodeScanner('form')"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-xs transition-all shrink-0"
+                            title="Scan Barcode with Camera"
+                        >
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                            <span>Scan</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="pt-3 flex items-center gap-2.5">
@@ -1871,8 +1882,10 @@ function createRes(data, cb) {
         14. PHONE CAMERA BARCODE SCANNER (html5-qrcode)
         ========================================================= */
         let html5QrCode = null;
+        let scannerTarget = 'search'; // 'search' or 'form'
 
-        function openBarcodeScanner() {
+        function openBarcodeScanner(target = 'search') {
+            scannerTarget = target;
             const modal = document.getElementById('scanner-modal');
             const statusText = document.getElementById('scanner-status-text');
             modal.classList.remove('hidden');
@@ -1894,10 +1907,18 @@ function createRes(data, cb) {
                     qrbox: { width: 250, height: 140 }
                 },
                 (decodedText) => {
-                    const searchInput = document.getElementById('search-input');
-                    if (searchInput) {
-                        searchInput.value = decodedText;
-                        handleSearchInput();
+                    if (scannerTarget === 'form') {
+                        const barcodeInput = document.getElementById('form-barcode');
+                        if (barcodeInput) {
+                            barcodeInput.value = decodedText;
+                            showToast(`Barcode scanned: ${decodedText}`);
+                        }
+                    } else {
+                        const searchInput = document.getElementById('search-input');
+                        if (searchInput) {
+                            searchInput.value = decodedText;
+                            handleSearchInput();
+                        }
                     }
                     closeBarcodeScanner();
                 },
