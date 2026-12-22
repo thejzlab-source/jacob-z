@@ -12,6 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Phone Camera Barcode Scanner Library -->
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script>
         tailwind.config = {
@@ -147,7 +148,7 @@
             </div>
         </section>
 
-         <!-- 1. Prominent Search / Barcode Scanner Bar -->
+        <!-- 1. Prominent Search / Barcode Scanner Bar -->
         <section class="relative">
             <div class="relative flex items-center">
                 <div class="absolute left-4 text-slate-400 pointer-events-none">
@@ -157,10 +158,10 @@
                     type="text"
                     id="search-input"
                     autocomplete="off"
-                    placeholder="Type item name, category, or scan barcode (press Enter)..."
+                    placeholder="Type item name, category, or scan barcode..."
                     oninput="handleSearchInput()"
                     onkeydown="handleSearchKeydown(event)"
-                    class="w-full pr-24 py-4 rounded-2xl bg-white border-2 border-slate-200 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 outline-none text-base sm:text-lg font-semibold text-slate-900 placeholder-slate-400 shadow-sm transition-all"
+                    class="w-full pr-32 py-4 rounded-2xl bg-white border-2 border-slate-200 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 outline-none text-base sm:text-lg font-semibold text-slate-900 placeholder-slate-400 shadow-sm transition-all"
                     style="padding-left: 3.25rem;"
                 >
                 <div class="absolute right-3 flex items-center gap-1.5">
@@ -173,51 +174,22 @@
                     >
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
-                    <span class="hidden sm:inline-flex items-center px-2 py-1 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-bold border border-slate-200" title="Barcode Scanner Ready">
-                        Enter ↵
-                    </span>
+                    <button
+                        type="button"
+                        onclick="openBarcodeScanner()"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-xs transition-all"
+                        title="Scan Barcode with Camera"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                        <span>Scan</span>
+                    </button>
                 </div>
             </div>
             <p class="mt-1.5 text-xs text-slate-500 px-1 flex items-center justify-between">
-                <span>Tip: Scan a barcode directly or press <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-bold">Enter</kbd> to auto-select the top match.</span>
+                <span>Tip: Tap <strong>Scan</strong> to use your camera or press <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-bold">Enter</kbd> to auto-select the top match.</span>
                 <span id="match-count" class="font-semibold text-emerald-700"></span>
             </p>
         </section>
-
-        <!-- 2. Large "Price & Stock Display" Card -->
-        <section id="price-display-card" class="bg-white rounded-3xl border-2 border-emerald-200 shadow-md overflow-hidden transition-all">
-            <!-- Populated dynamically by JS -->
-        </section>
-
-        <!-- 3. Quick "Recent Lookups" History Bar -->
-        <section id="history-section" class="hidden space-y-2">
-            <div class="flex items-center justify-between px-1">
-                <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                    <span>Recent Lookups</span>
-                </h2>
-                <button onclick="clearHistory()" class="text-xs font-semibold text-slate-400 hover:text-red-500 transition-colors">Clear</button>
-            </div>
-            <div id="history-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                <!-- Populated dynamically -->
-            </div>
-        </section>
-
-        <!-- 4. Category Filter Pills & Quick-Browse Grid -->
-        <section class="space-y-3 pt-1">
-            <!-- Category Pills -->
-            <div id="category-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 w-full">
-                <!-- Populated dynamically -->
-            </div>
-
-            <!-- Scrollable Item Grid with inline -1 / +1 stock controls -->
-            <div id="items-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pb-10">
-                <!-- Populated dynamically -->
-            </div>
-        </section>
-
-    </main>
-
 
         <!-- 2. Large "Price & Stock Display" Card -->
         <section id="price-display-card" class="bg-white rounded-3xl border-2 border-emerald-200 shadow-md overflow-hidden transition-all">
@@ -519,12 +491,40 @@
         </div>
     </div>
 
+    <!-- ===================================================== -->
+    <!-- MODAL 5: PHONE CAMERA BARCODE SCANNER                 -->
+    <!-- ===================================================== -->
+    <div id="scanner-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-[65] flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden animate-pop">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">📷</span>
+                    <h3 class="text-base font-extrabold text-slate-900">Scan Product Barcode</h3>
+                </div>
+                <button type="button" onclick="closeBarcodeScanner()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-4 space-y-3">
+                <div id="barcode-reader" class="w-full rounded-2xl overflow-hidden bg-slate-900 min-h-[240px]"></div>
+                <p id="scanner-status-text" class="text-xs text-center text-slate-500 font-medium">
+                    Point your phone's back camera at the barcode.
+                </p>
+            </div>
+            <div class="px-5 pb-4">
+                <button type="button" onclick="closeBarcodeScanner()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition-colors">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none"></div>
 
     <script>
         /* =========================================================
-           1. CONSTANTS & PRELOADED SARI-SARI STORE INVENTORY
+        1. CONSTANTS & PRELOADED SARI-SARI STORE INVENTORY
         ========================================================= */
         const STORAGE_KEYS = {
             ITEMS: 'sari_sari_inventory_items_v2',
@@ -605,7 +605,7 @@
         ];
 
         /* =========================================================
-           2. APPLICATION STATE
+        2. APPLICATION STATE
         ========================================================= */
         let items = [];
         let historyIds = [];
@@ -620,7 +620,7 @@
         let isSyncing = false;
 
         /* =========================================================
-           3. INITIALIZATION & STORAGE
+        3. INITIALIZATION & STORAGE
         ========================================================= */
         function isRunningInPreviewSandbox() {
             return window.location.protocol === 'blob:' || window.location.hostname.includes('usercontent.goog');
@@ -740,7 +740,7 @@
         }
 
         /* =========================================================
-           4. INVENTORY SUMMARY KPIs
+        4. INVENTORY SUMMARY KPIs
         ========================================================= */
         function renderKPIs() {
             const totalProducts = items.length;
@@ -764,7 +764,7 @@
         }
 
         /* =========================================================
-           5. STOCK ADJUSTMENT HELPERS
+        5. STOCK ADJUSTMENT HELPERS
         ========================================================= */
         function adjustStock(id, delta, customLabel = null) {
             const item = findItem(id);
@@ -813,7 +813,7 @@
         }
 
         /* =========================================================
-           6. SEARCH & BARCODE SCANNER LOGIC
+        6. SEARCH & BARCODE SCANNER LOGIC
         ========================================================= */
         function getFilteredItems() {
             const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
@@ -885,7 +885,7 @@
         }
 
         /* =========================================================
-           7. SELECT ITEM & LARGE PRICE + STOCK DISPLAY CARD
+        7. SELECT ITEM & LARGE PRICE + STOCK DISPLAY CARD
         ========================================================= */
         function selectItem(id, addToHist = true) {
             const item = findItem(id);
@@ -1055,7 +1055,7 @@
         }
 
         /* =========================================================
-           8. RECENT LOOKUPS HISTORY BAR
+        8. RECENT LOOKUPS HISTORY BAR
         ========================================================= */
         function renderHistory() {
             const section = document.getElementById('history-section');
@@ -1088,7 +1088,7 @@
         }
 
         /* =========================================================
-           9. CATEGORY PILLS & QUICK-BROWSE GRID
+        9. CATEGORY PILLS & QUICK-BROWSE GRID
         ========================================================= */
         function renderCategoryPills() {
             const container = document.getElementById('category-pills');
@@ -1205,7 +1205,7 @@
         }
 
         /* =========================================================
-           10. ADD / EDIT PRODUCT MODAL
+        10. ADD / EDIT PRODUCT MODAL
         ========================================================= */
         function populateCategoryDropdown() {
             const select = document.getElementById('form-category');
@@ -1348,7 +1348,7 @@
         }
 
         /* =========================================================
-           11. INVENTORY MANAGEMENT MODAL & RESET
+        11. INVENTORY MANAGEMENT MODAL & RESET
         ========================================================= */
         function openManageModal() {
             document.getElementById('manage-search').value = '';
@@ -1433,7 +1433,7 @@
         }
 
         /* =========================================================
-           12. CONFIRM DIALOG, TOASTS & UTILITIES
+        12. CONFIRM DIALOG, TOASTS & UTILITIES
         ========================================================= */
         let confirmCallback = null;
         function openConfirmModal(title, message, onConfirm) {
@@ -1474,7 +1474,7 @@
         }
 
         /* =========================================================
-           13. GOOGLE SHEETS CLOUD SYNC (FETCH + JSONP / NO-CORS FALLBACK)
+        13. GOOGLE SHEETS CLOUD SYNC (FETCH + JSONP / NO-CORS FALLBACK)
         ========================================================= */
         const APPS_SCRIPT_TEMPLATE = `const SHEET_NAME = 'Inventory';
 const HEADERS = ['id','name','variant','category','price','capitalPrice','unit','barcode','stock','lowStockThreshold'];
@@ -1865,6 +1865,59 @@ function createRes(data, cb) {
                 showToast('Copy failed. Please copy from Code.gs.', 'warning');
             }
             document.body.removeChild(ta);
+        }
+
+        /* =========================================================
+        14. PHONE CAMERA BARCODE SCANNER (html5-qrcode)
+        ========================================================= */
+        let html5QrCode = null;
+
+        function openBarcodeScanner() {
+            const modal = document.getElementById('scanner-modal');
+            const statusText = document.getElementById('scanner-status-text');
+            modal.classList.remove('hidden');
+            statusText.textContent = 'Starting camera...';
+
+            if (typeof Html5Qrcode === 'undefined') {
+                statusText.textContent = 'Scanner library failed to load. Check your internet connection.';
+                return;
+            }
+
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode('barcode-reader');
+            }
+
+            html5QrCode.start(
+                { facingMode: 'environment' },
+                {
+                    fps: 10,
+                    qrbox: { width: 250, height: 140 }
+                },
+                (decodedText) => {
+                    const searchInput = document.getElementById('search-input');
+                    if (searchInput) {
+                        searchInput.value = decodedText;
+                        handleSearchInput();
+                    }
+                    closeBarcodeScanner();
+                },
+                () => {
+                    // Ignore continuous "no barcode found in frame" logs
+                }
+            ).then(() => {
+                statusText.textContent = "Point your phone's back camera at the barcode.";
+            }).catch((err) => {
+                statusText.textContent = 'Camera error: Please allow camera permission (requires HTTPS or localhost).';
+                console.error('Barcode scanner error:', err);
+            });
+        }
+
+        function closeBarcodeScanner() {
+            const modal = document.getElementById('scanner-modal');
+            modal.classList.add('hidden');
+            if (html5QrCode && html5QrCode.isScanning) {
+                html5QrCode.stop().catch(() => {});
+            }
         }
 
         window.addEventListener('DOMContentLoaded', initApp);
