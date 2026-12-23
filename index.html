@@ -508,6 +508,7 @@
 
                 <!-- Diagnostic Error Helper (shown if sync hits Failed to fetch) -->
                 <div id="sheets-error-box" class="hidden rounded-2xl bg-red-50 border border-red-200 p-3.5 text-xs text-red-900 space-y-1.5">
+                    <p id="sheets-error-detail" class="hidden font-bold bg-white border border-red-200 rounded-lg px-2.5 py-2"></p>
                     <p class="font-extrabold">Why "Failed to fetch" happened — Quick Checklist:</p>
                     <ul class="list-disc list-inside space-y-1 text-red-800 leading-relaxed">
                         <li>In Apps Script, click <strong>Deploy &rarr; Manage deployments &rarr; Edit (✏️)</strong> and verify <strong>Who has access</strong> is set to <strong>Anyone</strong> (not "Only myself").</li>
@@ -1790,7 +1791,7 @@
         /* =========================================================
         13. GOOGLE SHEETS CLOUD SYNC (FETCH + JSONP / NO-CORS FALLBACK)
         ========================================================= */
-        const APPS_SCRIPT_TEMPLATE = `const SCRIPT_VERSION = 2;
+        const APPS_SCRIPT_TEMPLATE = `const SCRIPT_VERSION = 3;
 const SHEET_NAME = 'Inventory';
 const SALES_SHEET = 'Sales';
 const HEADERS = ['id','name','variant','category','price','capitalPrice','unit','barcode','stock','lowStockThreshold'];
@@ -1830,7 +1831,10 @@ function readItems() {
   const sheet = getOrCreateSheet();
   const rows = sheet.getDataRange().getValues();
   if (rows.length <= 1) return [];
-  const headers = rows[0];
+  // Use the header name if it is one we know, otherwise fall back to the column position
+  const headers = rows[0].map(function (h, i) {
+    return HEADERS.indexOf(String(h)) !== -1 ? String(h) : (HEADERS[i] || String(h));
+  });
   return rows.slice(1).filter(function (r) { return r[0] !== '' || r[1] !== ''; }).map(function (row) {
     const obj = {};
     headers.forEach(function (h, i) { obj[h] = row[i]; });
@@ -1948,7 +1952,6 @@ function mergeSales(existing, incoming) {
 
 function writeSales(list) {
   const sh = getSalesSheet();
-  sh.clearContents();
   const rows = [SALES_HEADERS];
   list.forEach(function (s) {
     (s.lines || []).forEach(function (l) {
@@ -1969,9 +1972,18 @@ function writeSales(list) {
   // Keep IDs, names and GCash reference numbers as plain text
   [1, 6, 8, 9, 10, 11, 24, 25].forEach(function (col) { sh.getRange(2, col, n, 1).setNumberFormat('@'); });
   sh.getRange(1, 1, rows.length, SALES_HEADERS.length).setValues(rows);
+  clearBelow(sh, rows.length);
   sh.getRange(2, 3, n, 1).setNumberFormat('yyyy-mm-dd hh:mm');
   sh.getRange(1, 1, 1, SALES_HEADERS.length).setFontWeight('bold');
   sh.setFrozenRows(1);
+}
+
+// Clears old rows below the freshly written data
+function clearBelow(sh, keepRows) {
+  const last = sh.getLastRow();
+  if (last > keepRows) {
+    sh.getRange(keepRows + 1, 1, last - keepRows, Math.max(sh.getLastColumn(), 1)).clearContent();
+  }
 }
 
 function doGet(e) {
@@ -1989,8 +2001,10 @@ function doPost(e) {
   try {
     const payload = JSON.parse(e.postData.contents);
     if (payload.action === 'syncAll' && Array.isArray(payload.items)) {
+      if (payload.items.length === 0) {
+        return createRes({ status: 'error', message: 'Refused to save an empty product list (this protects your Sheet from being erased).' });
+      }
       const sheet = getOrCreateSheet();
-      sheet.clearContents();
       const rows = [HEADERS];
       payload.items.forEach(function (item) {
         rows.push([
@@ -2000,8 +2014,16 @@ function doPost(e) {
           Number(item.lowStockThreshold === undefined || item.lowStockThreshold === null ? 5 : item.lowStockThreshold)
         ]);
       });
-      sheet.getRange(2, 8, Math.max(rows.length, 10), 1).setNumberFormat('@');
-      sheet.getRange(1, 1, rows.length, HEADERS.length).setValues(rows);
+      try {
+        try { sheet.getRange(2, 8, Math.max(rows.length, 10), 1).setNumberFormat('@'); } catch (fmtErr) {}
+        // Write first, then clear any leftover rows. If the write is rejected, the old data stays.
+        sheet.getRange(1, 1, rows.length, HEADERS.length).setValues(rows);
+        clearBelow(sheet, rows.length);
+      } catch (writeErr) {
+        throw new Error('Could not write to the "' + SHEET_NAME + '" tab. If it was converted to a Table ' +
+          '(green header with dropdown chips), convert it back to a normal range or delete that tab, then Push again. ' +
+          'Details: ' + writeErr);
+      }
 
       let merged = null;
       if (Array.isArray(payload.sales)) {
@@ -2282,6 +2304,7 @@ function createRes(data, cb) {
 
             try {
                 let syncedOk = false;
+                let serverError = null;
                 try {
                     const res = await fetch(url, {
                         method: 'POST',
@@ -2304,7 +2327,8 @@ function createRes(data, cb) {
                         persistSheetsConfig();
                         updateSalesSyncNotice();
                     } else {
-                        throw new Error((data && data.message) || 'Sync error');
+                        serverError = new Error((data && data.message) || 'Sync error');
+                        serverError.fromScript = true;
                     }
                 } catch (corsErr) {
                     // Fallback: mode 'no-cors' still sends the simple text/plain POST body to Google Apps Script
@@ -2322,9 +2346,11 @@ function createRes(data, cb) {
                         throw corsErr;
                     }
                 }
+                if (serverError) throw serverError;
 
                 if (syncedOk) {
                     document.getElementById('sheets-error-box').classList.add('hidden');
+                    showSheetsErrorDetail('');
                     sheetsConfig.pendingPush = false;
                     sheetsConfig.lastSync = new Date().toISOString();
                     localStorage.setItem(STORAGE_KEYS.SHEETS_CONFIG, JSON.stringify(sheetsConfig));
@@ -2336,7 +2362,11 @@ function createRes(data, cb) {
                 console.warn('Google Sheets Push Failed:', err.message);
                 updateSyncStatusUI('error');
                 document.getElementById('sheets-error-box').classList.remove('hidden');
-                if (manual) {
+                if (err.fromScript) {
+                    // The Sheet answered with a real error — show it, even during auto-sync
+                    showSheetsErrorDetail(err.message);
+                    showToast('Google Sheet rejected the sync — open Sync for details.', 'warning');
+                } else if (manual) {
                     showToast('Push blocked. Check the red checklist in Sheets Sync!', 'warning');
                 }
             } finally {
@@ -2469,6 +2499,13 @@ function createRes(data, cb) {
                 el.className = 'rounded-xl border px-3 py-2 text-[11px] sm:text-xs leading-relaxed ' + cls;
                 el.innerHTML = html;
             });
+        }
+
+        function showSheetsErrorDetail(msg) {
+            const el = document.getElementById('sheets-error-detail');
+            if (!el) return;
+            el.textContent = msg ? '⚠️ ' + msg : '';
+            el.classList.toggle('hidden', !msg);
         }
 
         function toggleSheetButtons(disabled) {
