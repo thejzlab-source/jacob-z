@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Jacob Z Price Checker & Inventory — Sari-Sari Store</title>
+    <title>Jacob Z POS & Inventory — Sari-Sari Store</title>
     <!-- Browser Tab Icon (Favicon) -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23059669'/%3E%3Ctext y='.9em' x='50%25' dominant-baseline='middle' text-anchor='middle' font-size='65'%3E%F0%9F%8F%AA%3C/text%3E%3C/svg%3E">
     <!-- Load Tailwind CSS -->
@@ -57,13 +57,24 @@
         input[type=number] {
             -moz-appearance: textfield;
         }
+        /* Receipt printing: only the receipt is printed (fits 58mm / 80mm thermal printers) */
+        @media print {
+            @page { margin: 4mm; }
+            body { background: #fff !important; min-height: 0 !important; }
+            body > *:not(#receipt-modal) { display: none !important; }
+            #receipt-modal { position: static !important; display: block !important; background: none !important; padding: 0 !important; backdrop-filter: none !important; }
+            #receipt-modal .receipt-card { box-shadow: none !important; max-height: none !important; border-radius: 0 !important; max-width: 72mm !important; animation: none !important; }
+            #receipt-modal .receipt-chrome { display: none !important; }
+            #receipt-modal .receipt-scroll { overflow: visible !important; background: #fff !important; padding: 0 !important; }
+            #receipt-print { box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
 
     <!-- Top Header -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
-        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
             <!-- Brand -->
             <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-sm shrink-0 text-xl">
@@ -71,16 +82,21 @@
                 </div>
                 <div class="min-w-0">
                     <h1 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight truncate">
-                        Jacob Z <span class="text-emerald-600">Price Checker</span>
+                        Jacob Z <span class="text-emerald-600">POS</span>
                     </h1>
                     <p class="text-[11px] sm:text-xs text-slate-500 font-medium truncate">
-                        Price lookup &amp; stock tracking &bull; <span id="header-item-count">0</span> items
+                        Point of sale &amp; inventory &bull; <span id="header-item-count">0</span> items
                     </p>
                 </div>
             </div>
 
             <!-- Action Buttons -->
             <div class="flex items-center gap-2 shrink-0">
+                <button onclick="openSalesModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors" title="Sales Report">
+                    <span>🧾</span>
+                    <span class="hidden sm:inline">Sales</span>
+                    <span id="header-sales-total" class="hidden md:inline font-extrabold text-emerald-700 tabular-nums">₱0.00</span>
+                </button>
                 <button onclick="openSheetsModal()" id="header-sync-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors" title="Google Sheets Cloud Sync">
                     <span id="sync-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0"></span>
                     <span id="sync-status-label" class="hidden md:inline">Sheets Sync</span>
@@ -100,10 +116,19 @@
     </header>
 
     <!-- Main Content Container -->
-    <main class="max-w-6xl w-full mx-auto px-4 py-4 sm:py-5 flex-1 space-y-4 sm:space-y-5">
+    <main class="max-w-7xl w-full mx-auto px-4 py-4 sm:py-5 pb-28 lg:pb-8 flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-5 lg:items-start">
+      <div class="min-w-0 space-y-4 sm:space-y-5">
 
-        <!-- 0. Inventory Summary KPI Bar -->
-        <section class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
+        <!-- 0. Sales + Inventory Summary KPI Bar -->
+        <section class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-2.5 sm:gap-3">
+            <button onclick="openSalesModal()" class="bg-gradient-to-br from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-2xl px-3.5 py-3 flex items-center justify-between text-left transition-colors shadow-sm text-white">
+                <div class="min-w-0">
+                    <p class="text-[10px] sm:text-[11px] font-bold text-emerald-100 uppercase tracking-wider">Today's Sales</p>
+                    <p id="kpi-today-sales" class="text-lg sm:text-xl font-black tabular-nums truncate mt-0.5">₱0.00</p>
+                    <p id="kpi-today-count" class="text-[10px] font-semibold text-emerald-100 mt-0.5 truncate">0 sales</p>
+                </div>
+                <span class="text-xl sm:text-2xl">🧾</span>
+            </button>
             <div class="bg-white rounded-2xl border border-slate-200 px-3.5 py-3 flex items-center justify-between shadow-xs">
                 <div>
                     <p class="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Items</p>
@@ -138,7 +163,7 @@
                 </div>
                 <span class="text-xl sm:text-2xl opacity-80">💼</span>
             </div>
-            <div class="col-span-2 lg:col-span-1 bg-emerald-50/70 rounded-2xl border border-emerald-200 px-3.5 py-3 flex items-center justify-between shadow-xs">
+            <div class="bg-emerald-50/70 rounded-2xl border border-emerald-200 px-3.5 py-3 flex items-center justify-between shadow-xs">
                 <div class="min-w-0">
                     <p class="text-[10px] sm:text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Potential Profit</p>
                     <p id="kpi-potential-profit" class="text-lg sm:text-xl font-black text-emerald-800 tabular-nums truncate mt-0.5">₱0.00</p>
@@ -186,7 +211,7 @@
                 </div>
             </div>
             <p class="mt-1.5 text-xs text-slate-500 px-1 flex items-center justify-between">
-                <span>Tip: Tap <strong>Scan</strong> to use your camera or press <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-bold">Enter</kbd> to auto-select the top match.</span>
+                <span>Tip: Scan a barcode or press <kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-bold">Enter</kbd> to add the top match to the cart.</span>
                 <span id="match-count" class="font-semibold text-emerald-700"></span>
             </p>
         </section>
@@ -222,8 +247,61 @@
                 <!-- Populated dynamically -->
             </div>
         </section>
+      </div>
 
+      <!-- ===================================================== -->
+      <!-- POS CART: sticky sidebar on desktop, bottom sheet on phone -->
+      <!-- ===================================================== -->
+      <aside id="cart-wrap" class="hidden lg:block fixed inset-0 z-40 bg-slate-900/50 lg:bg-transparent lg:sticky lg:top-[84px] lg:inset-auto lg:z-auto" onclick="if (event.target === this) closeMobileCart()">
+        <div class="absolute bottom-0 inset-x-0 lg:relative bg-white rounded-t-3xl lg:rounded-3xl border border-slate-200 shadow-2xl lg:shadow-sm flex flex-col max-h-[85vh] lg:max-h-[calc(100vh-108px)] overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+                <div>
+                    <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                        🛒 Current Sale
+                        <span id="cart-count-badge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold tabular-nums">0</span>
+                    </h2>
+                    <label class="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 cursor-pointer select-none">
+                        <input type="checkbox" id="quick-add-toggle" onchange="toggleQuickAdd(this.checked)" class="w-3.5 h-3.5 accent-emerald-600">
+                        Scan / Enter adds straight to cart
+                    </label>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button onclick="confirmClearCart()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors">Clear</button>
+                    <button onclick="closeMobileCart()" class="lg:hidden p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div id="cart-lines" class="flex-1 overflow-y-auto divide-y divide-slate-100 min-h-[140px]">
+                <!-- Populated dynamically -->
+            </div>
+
+            <div class="border-t border-slate-100 p-4 space-y-3 shrink-0 bg-slate-50/70">
+                <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+                    <span id="cart-items-label">0 items</span>
+                    <span>Est. profit: <span id="cart-profit" class="font-bold text-emerald-700 tabular-nums">₱0.00</span></span>
+                </div>
+                <div class="flex items-end justify-between">
+                    <span class="text-sm font-bold text-slate-600 uppercase tracking-wider">Total</span>
+                    <span id="cart-total" class="text-3xl font-black text-slate-900 tabular-nums">₱0.00</span>
+                </div>
+                <button id="cart-charge-btn" onclick="openCheckout()" class="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-lg font-black shadow-sm transition-transform disabled:bg-slate-300 disabled:cursor-not-allowed">
+                    Charge ₱0.00
+                </button>
+            </div>
+        </div>
+      </aside>
     </main>
+
+    <!-- Mobile floating cart bar -->
+    <button id="mobile-cart-bar" onclick="openMobileCart()" class="lg:hidden fixed bottom-3 inset-x-3 z-30 flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-900 text-white shadow-2xl active:scale-[0.99] transition-all">
+        <span class="flex items-center gap-2 text-sm font-bold">🛒 <span id="mobile-cart-count">0 items</span></span>
+        <span class="flex items-center gap-2.5">
+            <span id="mobile-cart-total" class="text-lg font-black tabular-nums">₱0.00</span>
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-500 text-xs font-extrabold">View Cart &rarr;</span>
+        </span>
+    </button>
 
     <!-- ===================================================== -->
     <!-- MODAL 1: ADD / EDIT PRODUCT                           -->
@@ -365,7 +443,7 @@
     <!-- ===================================================== -->
     <!-- MODAL 3: CUSTOM CONFIRM DIALOG                        -->
     <!-- ===================================================== -->
-    <div id="confirm-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
+    <div id="confirm-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[80] flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl w-full max-w-xs shadow-2xl p-5 space-y-4 animate-pop">
             <h3 id="confirm-title" class="text-base font-extrabold text-slate-900">Confirm Action</h3>
             <p id="confirm-message" class="text-sm text-slate-600">Are you sure?</p>
@@ -424,6 +502,9 @@
                         Paste your deployed Google Apps Script URL ending in <code class="bg-slate-100 px-1 py-0.5 rounded font-bold">/exec</code>.
                     </p>
                 </div>
+
+                <!-- Are sales being saved to the Sheet? -->
+                <div id="sheets-sales-status"></div>
 
                 <!-- Diagnostic Error Helper (shown if sync hits Failed to fetch) -->
                 <div id="sheets-error-box" class="hidden rounded-2xl bg-red-50 border border-red-200 p-3.5 text-xs text-red-900 space-y-1.5">
@@ -488,6 +569,8 @@
                         <li>Run <strong class="text-slate-900">setupSheet</strong> once to approve permissions, then click <strong class="text-slate-900">Deploy &rarr; New deployment &rarr; Web app</strong> (Who has access: <strong class="text-slate-900">Anyone</strong>).</li>
                         <li>Paste the <code class="bg-white px-1 rounded">/exec</code> URL above and click <strong class="text-slate-900">Push to Sheet</strong>!</li>
                     </ol>
+                    <p class="text-[11px] text-emerald-900 bg-white/70 border border-emerald-200 rounded-lg px-2.5 py-2 leading-relaxed">
+                        <strong>Already set up?</strong> To save sales to a <strong>Sales</strong> tab in this same Sheet, tap <strong>📋 Copy Apps Script</strong>, select all the old code in Apps Script and paste over it, click 💾 Save, then <strong>Deploy &rarr; Manage deployments &rarr; Edit (✏️) &rarr; Version: New version &rarr; Deploy</strong>. Your /exec URL stays the same.</p>
                 </div>
             </div>
 
@@ -530,8 +613,137 @@
         </div>
     </div>
 
+    <!-- ===================================================== -->
+    <!-- MODAL 6: CHECKOUT / PAYMENT                           -->
+    <!-- ===================================================== -->
+    <div id="checkout-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[55] flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md shadow-2xl overflow-hidden animate-pop max-h-[94vh] flex flex-col">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+                <h3 class="text-lg font-extrabold text-slate-900">Checkout</h3>
+                <button onclick="closeCheckout()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 overflow-y-auto flex-1">
+                <div class="rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white px-4 py-4 text-center shadow-sm">
+                    <p class="text-[11px] font-bold uppercase tracking-widest text-emerald-100">Amount Due</p>
+                    <p id="co-total" class="text-4xl sm:text-5xl font-black tabular-nums mt-1">₱0.00</p>
+                    <p id="co-sub" class="text-xs font-semibold text-emerald-100 mt-1">0 items</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Payment Method</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-pay-method="cash" onclick="setPayMethod('cash')">💵 Cash</button>
+                        <button type="button" data-pay-method="gcash" onclick="setPayMethod('gcash')">📱 GCash</button>
+                        <button type="button" data-pay-method="utang" onclick="setPayMethod('utang')">📒 Utang</button>
+                    </div>
+                </div>
+
+                <!-- Cash -->
+                <div id="co-cash-section" class="space-y-2">
+                    <label for="co-cash" class="block text-xs font-bold text-slate-600 uppercase tracking-wider">Cash Received (₱)</label>
+                    <input type="number" id="co-cash" inputmode="decimal" step="0.25" min="0" placeholder="0.00"
+                        oninput="updateCheckoutUI()"
+                        onkeydown="if(event.key==='Enter'){ event.preventDefault(); completeSale(); }"
+                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100 outline-none text-2xl font-black tabular-nums">
+                    <div id="co-quick-cash" class="grid grid-cols-3 gap-1.5"></div>
+                    <div id="co-change-box" class="rounded-2xl border-2 px-4 py-3 flex items-center justify-between">
+                        <span id="co-change-label" class="text-sm font-bold uppercase tracking-wider">Change (Sukli)</span>
+                        <span id="co-change" class="text-2xl font-black tabular-nums">—</span>
+                    </div>
+                </div>
+
+                <!-- GCash -->
+                <div id="co-gcash-section" class="hidden">
+                    <label for="co-ref" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">GCash Reference No. <span class="normal-case font-medium text-slate-400">(optional)</span></label>
+                    <input type="text" id="co-ref" inputmode="numeric" placeholder="e.g., 1012 345 678901"
+                        onkeydown="if(event.key==='Enter'){ event.preventDefault(); completeSale(); }"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-100 outline-none text-sm font-mono">
+                </div>
+
+                <!-- Utang -->
+                <div id="co-utang-section" class="hidden space-y-1">
+                    <label for="co-customer" class="block text-xs font-bold text-slate-600 uppercase tracking-wider">Customer Name *</label>
+                    <input type="text" id="co-customer" list="customer-suggestions" placeholder="e.g., Aling Nena"
+                        oninput="updateCheckoutUI()"
+                        onkeydown="if(event.key==='Enter'){ event.preventDefault(); completeSale(); }"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-100 outline-none text-sm font-semibold">
+                    <datalist id="customer-suggestions"></datalist>
+                    <p class="text-[11px] text-slate-500">Saved as unpaid. Mark it paid later in <strong>Sales &rarr; Unpaid Utang</strong>.</p>
+                </div>
+
+                <div>
+                    <label for="co-discount" class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Discount (₱) <span class="normal-case font-medium text-slate-400">(optional)</span></label>
+                    <input type="number" id="co-discount" step="0.25" min="0" placeholder="0.00" oninput="updateCheckoutUI()"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm font-bold">
+                </div>
+            </div>
+
+            <div class="px-5 py-4 border-t border-slate-100 flex gap-2.5 shrink-0">
+                <button type="button" onclick="closeCheckout()" class="px-5 py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition-colors">Back</button>
+                <button type="button" id="co-complete" onclick="completeSale()" class="flex-1 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-black text-base shadow-sm transition-transform disabled:bg-slate-300 disabled:cursor-not-allowed">
+                    Complete Sale
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================== -->
+    <!-- MODAL 7: RECEIPT                                      -->
+    <!-- ===================================================== -->
+    <div id="receipt-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
+        <div class="receipt-card bg-white rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden animate-pop max-h-[92vh] flex flex-col">
+            <div class="receipt-chrome px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+                <h3 id="receipt-modal-title" class="text-base font-extrabold text-slate-900">✅ Sale Complete</h3>
+                <button onclick="closeReceipt()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="receipt-scroll overflow-y-auto flex-1 bg-slate-100 p-4">
+                <div id="receipt-print" class="bg-white rounded-xl shadow-sm p-4 font-mono text-xs text-slate-900 leading-relaxed"></div>
+            </div>
+            <div class="receipt-chrome p-4 border-t border-slate-100 flex gap-2.5 shrink-0">
+                <button onclick="printReceipt()" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition-colors">🖨️ Print</button>
+                <button id="receipt-close-btn" onclick="closeReceipt()" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-colors">New Sale</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================== -->
+    <!-- MODAL 8: SALES REPORT, VOIDS & UTANG                  -->
+    <!-- ===================================================== -->
+    <div id="sales-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl w-full max-w-3xl shadow-2xl overflow-hidden animate-pop max-h-[90vh] flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Sales Report</h3>
+                    <p class="text-xs text-slate-500">Daily totals, transactions, voids &amp; utang.</p>
+                </div>
+                <button onclick="closeSalesModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center gap-2 shrink-0">
+                <div id="sales-filter-pills" class="flex items-center gap-1.5"></div>
+                <div id="sales-date-controls" class="flex items-center gap-1">
+                    <button onclick="shiftSalesDate(-1)" class="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-600" title="Previous day">&lsaquo;</button>
+                    <input type="date" id="sales-date" onchange="renderSales()" class="h-8 px-2 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 outline-none focus:border-emerald-500">
+                    <button onclick="shiftSalesDate(1)" class="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-600" title="Next day">&rsaquo;</button>
+                    <button onclick="setSalesDateToday()" class="h-8 px-2.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600">Today</button>
+                </div>
+                <button onclick="exportSalesCSV()" class="ml-auto h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors">⬇ Export CSV</button>
+            </div>
+            <div class="px-4 pt-3 shrink-0"><div id="sales-sync-note"></div></div>
+            <div id="sales-body" class="flex-1 overflow-y-auto">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification Container -->
-    <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-24 lg:bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none"></div>
 
     <script>
         /* =========================================================
@@ -541,7 +753,13 @@
             ITEMS: 'sari_sari_inventory_items_v2',
             HISTORY: 'sari_sari_inventory_history_v2',
             SHEETS_CONFIG: 'sari_sari_sheets_config_v1',
+            CART: 'sari_sari_pos_cart_v1',
+            SALES: 'sari_sari_pos_sales_v1',
+            POS_SETTINGS: 'sari_sari_pos_settings_v1',
         };
+
+        const STORE_NAME = 'Jacob Z Sari-Sari Store';
+        const PAY_LABELS = { cash: 'Cash', gcash: 'GCash', utang: 'Utang' };
 
         const CATEGORIES = [
             'All',
@@ -630,6 +848,12 @@
         let autoPushTimer = null;
         let isSyncing = false;
 
+        // POS state
+        let cart = [];          // [{ id, qty }]
+        let sales = [];         // completed / voided transactions, newest first
+        let posSettings = { quickAdd: true };
+        let displayedItemId = null;
+
         /* =========================================================
         3. INITIALIZATION & STORAGE
         ========================================================= */
@@ -645,10 +869,38 @@
             populateCategoryDropdown();
             updateSyncStatusUI(sheetsConfig.url ? 'ready' : 'offline');
             renderAll();
+            updateSalesSyncNotice();
 
-            // Automatically pull latest inventory from Google Sheet on load if enabled and URL is valid
+            // On load: pull inventory + sales from the Sheet. If this device has unsynced
+            // changes, they are kept and pushed right after.
             if (sheetsConfig.url && sheetsConfig.autoSync && validateSheetsUrl(sheetsConfig.url).valid) {
                 pullFromGoogleSheets(false);
+            }
+        }
+
+        function safeParse(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                return raw ? JSON.parse(raw) : fallback;
+            } catch (e) {
+                console.error('Failed to read ' + key, e);
+                return fallback;
+            }
+        }
+
+        function persistSheetsConfig() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.SHEETS_CONFIG, JSON.stringify(sheetsConfig));
+            } catch (e) {
+                console.error('Failed to save sheets config:', e);
+            }
+        }
+
+        function maybeAutoPush() {
+            if (sheetsConfig.url && sheetsConfig.autoSync && validateSheetsUrl(sheetsConfig.url).valid) {
+                sheetsConfig.pendingPush = true;
+                persistSheetsConfig();
+                scheduleAutoPush();
             }
         }
 
@@ -691,14 +943,17 @@
                 items = DEFAULT_ITEMS.map(x => ({ ...x }));
                 historyIds = [];
             }
+
+            // POS data is parsed separately so a problem in one key never wipes your sales history
+            cart = (safeParse(STORAGE_KEYS.CART, []) || []).filter(l => l && l.id && l.qty > 0);
+            sales = safeParse(STORAGE_KEYS.SALES, []) || [];
+            posSettings = { ...posSettings, ...(safeParse(STORAGE_KEYS.POS_SETTINGS, {}) || {}) };
         }
 
         function saveItems(triggerCloudSync = true) {
             try {
                 localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(items));
-                if (triggerCloudSync && sheetsConfig.url && sheetsConfig.autoSync && validateSheetsUrl(sheetsConfig.url).valid) {
-                    scheduleAutoPush();
-                }
+                if (triggerCloudSync) maybeAutoPush();
             } catch (e) {
                 console.error('Failed to save items:', e);
             }
@@ -718,8 +973,13 @@
             renderPriceDisplay(activeItemId ? findItem(activeItemId) : items[0], false);
             renderHistory();
             renderGrid();
+            renderCart();
+            renderSalesKPIs();
             if (!document.getElementById('manage-modal').classList.contains('hidden')) {
                 renderManageList();
+            }
+            if (!document.getElementById('sales-modal').classList.contains('hidden')) {
+                renderSales();
             }
         }
 
@@ -796,7 +1056,7 @@
                 ? `${item.name}: ${customLabel} (Stock: ${item.stock} ${item.unit})`
                 : delta > 0
                     ? `Added +${delta} to ${item.name} (Stock: ${item.stock} ${item.unit})`
-                    : `Sold ${Math.abs(delta)} ${item.name} (Stock: ${item.stock} ${item.unit})`;
+                    : `Removed ${Math.abs(delta)} ${item.name} (Stock: ${item.stock} ${item.unit})`;
 
             showToast(msg, status === 'out' ? 'warning' : 'success');
 
@@ -851,7 +1111,7 @@
             if (query.length >= 4) {
                 const exactBarcode = items.find(i => (i.barcode || '').toLowerCase() === query.toLowerCase());
                 if (exactBarcode) {
-                    selectItem(exactBarcode.id, true);
+                    pickFromSearch(exactBarcode.id);
                     return;
                 }
             }
@@ -869,15 +1129,13 @@
 
                 const exact = items.find(i => (i.barcode || '').toLowerCase() === query.toLowerCase());
                 if (exact) {
-                    selectItem(exact.id, true);
-                    document.getElementById('search-input').select();
+                    pickFromSearch(exact.id);
                     return;
                 }
 
                 const filtered = getFilteredItems();
                 if (filtered.length > 0) {
-                    selectItem(filtered[0].id, true);
-                    document.getElementById('search-input').select();
+                    pickFromSearch(filtered[0].id);
                 } else {
                     showToast(`No product found for "${query}"`, 'warning');
                 }
@@ -886,13 +1144,25 @@
             }
         }
 
-        function clearSearch() {
+        function clearSearch(focus = true) {
             const input = document.getElementById('search-input');
             input.value = '';
             document.getElementById('clear-search-btn').classList.add('hidden');
             document.getElementById('match-count').textContent = '';
             renderGrid();
-            input.focus();
+            if (focus) input.focus();
+        }
+
+        // Barcode match or Enter: show the price, and (in quick-add mode) drop it straight into the cart.
+        // Clearing the box right away means a USB scanner's trailing Enter won't add the item twice.
+        function pickFromSearch(id) {
+            selectItem(id, true);
+            if (posSettings.quickAdd) {
+                addToCart(id);
+                clearSearch(false);
+            } else {
+                document.getElementById('search-input').select();
+            }
         }
 
         /* =========================================================
@@ -938,6 +1208,7 @@
 
         function renderPriceDisplay(item, animate = true) {
             const card = document.getElementById('price-display-card');
+            displayedItemId = item ? item.id : null;
             if (!item) {
                 card.innerHTML = `
                     <div class="p-8 text-center text-slate-400">
@@ -952,6 +1223,7 @@
             const status = getStockStatus(item);
             const icon = CATEGORY_ICONS[item.category] || '🛍️';
             const { capital, profit, margin } = getProfitStats(item);
+            const inCart = getCartQty(item.id);
             const profitColorClass = profit >= 0 ? 'text-emerald-700' : 'text-red-600';
             const marginBadgeClass = profit >= 0
                 ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
@@ -997,11 +1269,18 @@
                         </div>
 
                         <!-- Right: Huge Bold Selling Price -->
-                        <div class="sm:text-right border-t sm:border-t-0 sm:border-l border-slate-100 pt-3 sm:pt-0 sm:pl-6 shrink-0 flex sm:flex-col items-baseline sm:items-end justify-between gap-1">
-                            <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Selling Price</span>
-                            <div class="text-4xl sm:text-5xl font-black text-emerald-700 tracking-tight tabular-nums">
-                                ${formatPHP(item.price)}
+                        <div class="sm:text-right border-t sm:border-t-0 sm:border-l border-slate-100 pt-3 sm:pt-0 sm:pl-6 shrink-0 flex flex-col items-stretch sm:items-end gap-2.5">
+                            <div class="flex sm:flex-col items-baseline sm:items-end justify-between gap-1">
+                                <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Selling Price</span>
+                                <div class="text-4xl sm:text-5xl font-black text-emerald-700 tracking-tight tabular-nums">
+                                    ${formatPHP(item.price)}
+                                </div>
                             </div>
+                            <button onclick="addToCart('${item.id}')" ${item.stock <= 0 ? 'disabled' : ''}
+                                class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-black shadow-sm transition-all disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed">
+                                🛒 ${item.stock <= 0 ? 'Out of Stock' : 'Add to Cart'}
+                                ${inCart ? `<span class="px-1.5 py-0.5 rounded-md bg-white/25 text-xs font-extrabold">${inCart} in cart</span>` : ''}
+                            </button>
                         </div>
                     </div>
 
@@ -1027,9 +1306,9 @@
                     <div class="pt-4 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">Quick Stock:</span>
-                            <button onclick="adjustStock('${item.id}', -1)" ${item.stock <= 0 ? 'disabled' : ''}
+                            <button onclick="adjustStock('${item.id}', -1)" ${item.stock <= 0 ? 'disabled' : ''} title="Remove 1 without a sale (damaged, expired, personal use)"
                                 class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 active:scale-[0.97] text-red-700 border border-red-200 font-extrabold text-xs sm:text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-                                -1 Sold
+                                −1
                             </button>
                             <button onclick="adjustStock('${item.id}', 1)"
                                 class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:scale-[0.97] text-emerald-800 border border-emerald-200 font-extrabold text-xs sm:text-sm transition-all">
@@ -1155,6 +1434,7 @@
                 const icon = CATEGORY_ICONS[item.category] || '🛍️';
                 const status = getStockStatus(item);
                 const { capital, profit } = getProfitStats(item);
+                const inCart = getCartQty(item.id);
                 const stockBadgeClass =
                     status === 'out' ? 'bg-red-100 text-red-700 border-red-200'
                     : status === 'low' ? 'bg-amber-100 text-amber-800 border-amber-200'
@@ -1196,18 +1476,14 @@
                                     Capital: ${formatPHP(capital)} &bull; Profit: <span class="${profit >= 0 ? 'text-emerald-700' : 'text-red-600'} font-bold">${formatPHP(profit)}</span>
                                 </span>
                             </div>
-                            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                            <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                                ${inCart ? `<span class="px-1.5 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-extrabold tabular-nums" title="In cart">×${inCart}</span>` : ''}
                                 <button
-                                    onclick="adjustStock('${item.id}', -1)"
+                                    onclick="addToCart('${item.id}')"
                                     ${item.stock <= 0 ? 'disabled' : ''}
-                                    class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-700 hover:text-red-700 font-bold text-xs flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                                    title="Sell 1"
-                                >−1</button>
-                                <button
-                                    onclick="adjustStock('${item.id}', 1)"
-                                    class="w-7 h-7 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-xs flex items-center justify-center transition-colors"
-                                    title="Add 1"
-                                >+1</button>
+                                    class="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs transition-all disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
+                                    title="Add to cart"
+                                >+ Cart</button>
                             </div>
                         </div>
                     </div>
@@ -1369,6 +1645,8 @@
                 () => {
                     items = items.filter(i => i.id !== id);
                     historyIds = historyIds.filter(hid => hid !== id);
+                    cart = cart.filter(l => l.id !== id);
+                    saveCart();
                     if (activeItemId === id) {
                         activeItemId = items[0] ? items[0].id : null;
                     }
@@ -1453,10 +1731,12 @@
         function confirmResetDefaults() {
             openConfirmModal(
                 'Reset to Sample Data?',
-                'This will restore all preloaded sari-sari store products and stock counts, erasing custom changes.',
+                'This will restore all preloaded sari-sari store products and stock counts, erasing custom changes. Your sales history is kept.',
                 () => {
                     items = DEFAULT_ITEMS.map(x => ({ ...x }));
                     historyIds = [];
+                    cart = [];
+                    saveCart();
                     activeItemId = items[0] ? items[0].id : null;
                     saveItems();
                     saveHistory();
@@ -1510,11 +1790,18 @@
         /* =========================================================
         13. GOOGLE SHEETS CLOUD SYNC (FETCH + JSONP / NO-CORS FALLBACK)
         ========================================================= */
-        const APPS_SCRIPT_TEMPLATE = `const SHEET_NAME = 'Inventory';
+        const APPS_SCRIPT_TEMPLATE = `const SCRIPT_VERSION = 2;
+const SHEET_NAME = 'Inventory';
+const SALES_SHEET = 'Sales';
 const HEADERS = ['id','name','variant','category','price','capitalPrice','unit','barcode','stock','lowStockThreshold'];
+const SALES_HEADERS = ['saleId','receiptNo','timestamp','status','payment','customer','paid','reference',
+  'itemId','item','variant','unit','qty','price','capitalPrice','lineTotal',
+  'saleSubtotal','saleDiscount','saleTotal','saleCapital','saleProfit','cashReceived','change','paidAt','voidedAt'];
 
+// Run this once from the editor to approve permissions and create both tabs.
 function setupSheet() {
-  const sheet = getOrCreateSheet();
+  getOrCreateSheet();
+  getSalesSheet();
   SpreadsheetApp.flush();
 }
 
@@ -1528,24 +1815,169 @@ function getOrCreateSheet() {
   return sheet;
 }
 
+function getSalesSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SALES_SHEET);
+  if (!sh) sh = ss.insertSheet(SALES_SHEET);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, SALES_HEADERS.length).setValues([SALES_HEADERS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function readItems() {
+  const sheet = getOrCreateSheet();
+  const rows = sheet.getDataRange().getValues();
+  if (rows.length <= 1) return [];
+  const headers = rows[0];
+  return rows.slice(1).filter(function (r) { return r[0] !== '' || r[1] !== ''; }).map(function (row) {
+    const obj = {};
+    headers.forEach(function (h, i) { obj[h] = row[i]; });
+    obj.price = Number(obj.price) || 0;
+    obj.capitalPrice = Number(obj.capitalPrice) || 0;
+    obj.stock = Number(obj.stock) || 0;
+    obj.lowStockThreshold = Number(obj.lowStockThreshold === '' || obj.lowStockThreshold == null ? 5 : obj.lowStockThreshold);
+    obj.barcode = String(obj.barcode || '');
+    return obj;
+  });
+}
+
+function toIso(v) {
+  if (v instanceof Date) return v.toISOString();
+  return v ? String(v) : '';
+}
+
+function numOrNull(v) {
+  return (v === '' || v === null || v === undefined) ? null : Number(v);
+}
+
+// Rebuilds sale objects from the Sales tab (one row per item sold, grouped by saleId).
+function readSales() {
+  const sh = getSalesSheet();
+  const rows = sh.getDataRange().getValues();
+  if (rows.length <= 1) return [];
+  const idx = {};
+  rows[0].forEach(function (name, i) { idx[String(name)] = i; });
+  const get = function (r, k) { return idx[k] === undefined ? '' : r[idx[k]]; };
+  const map = {};
+  const order = [];
+  rows.slice(1).forEach(function (r) {
+    const receiptNo = Number(get(r, 'receiptNo')) || 0;
+    const ts = toIso(get(r, 'timestamp'));
+    if (!receiptNo && !ts) return;
+    const id = String(get(r, 'saleId') || ('legacy_' + receiptNo + '_' + ts));
+    if (!map[id]) {
+      map[id] = {
+        id: id,
+        receiptNo: receiptNo,
+        timestamp: ts,
+        status: String(get(r, 'status') || 'completed'),
+        method: String(get(r, 'payment') || 'cash').toLowerCase(),
+        customer: String(get(r, 'customer') || ''),
+        paid: String(get(r, 'paid')).toLowerCase() === 'yes',
+        reference: String(get(r, 'reference') || ''),
+        subtotal: Number(get(r, 'saleSubtotal')) || 0,
+        discount: Number(get(r, 'saleDiscount')) || 0,
+        total: Number(get(r, 'saleTotal')) || 0,
+        capitalTotal: Number(get(r, 'saleCapital')) || 0,
+        profit: Number(get(r, 'saleProfit')) || 0,
+        cashReceived: numOrNull(get(r, 'cashReceived')),
+        change: numOrNull(get(r, 'change')),
+        paidAt: toIso(get(r, 'paidAt')),
+        voidedAt: toIso(get(r, 'voidedAt')),
+        lines: []
+      };
+      order.push(id);
+    }
+    map[id].lines.push({
+      itemId: String(get(r, 'itemId') || ''),
+      name: String(get(r, 'item') || ''),
+      variant: String(get(r, 'variant') || ''),
+      unit: String(get(r, 'unit') || 'pcs'),
+      qty: Number(get(r, 'qty')) || 0,
+      price: Number(get(r, 'price')) || 0,
+      capitalPrice: Number(get(r, 'capitalPrice')) || 0,
+      lineTotal: Number(get(r, 'lineTotal')) || 0
+    });
+  });
+  return order.map(function (id) {
+    const s = map[id];
+    if (!s.subtotal) s.subtotal = s.lines.reduce(function (a, l) { return a + l.lineTotal; }, 0);
+    if (!s.capitalTotal) s.capitalTotal = s.lines.reduce(function (a, l) { return a + l.qty * l.capitalPrice; }, 0);
+    return s;
+  });
+}
+
+// Same sale from two devices: a void or a "paid" mark always wins.
+function mergeSale(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const m = Object.assign({}, a, b);
+  if (a.status === 'void' || b.status === 'void') {
+    m.status = 'void';
+    m.voidedAt = a.voidedAt || b.voidedAt || '';
+  }
+  if (a.paid || b.paid) {
+    m.paid = true;
+    m.paidAt = a.paidAt || b.paidAt || '';
+  }
+  return m;
+}
+
+function saleKey(s) {
+  return (Number(s.receiptNo) || 0) + '|' + Math.round(new Date(s.timestamp).getTime() / 1000);
+}
+
+function mergeSales(existing, incoming) {
+  const map = {};
+  const incomingKeys = {};
+  incoming.forEach(function (s) { if (s) incomingKeys[saleKey(s)] = true; });
+  existing.forEach(function (s) {
+    // Rows written by the first version had no saleId; drop them once the app re-sends the same sale
+    if (String(s.id).indexOf('legacy_') === 0 && incomingKeys[saleKey(s)]) return;
+    map[s.id] = s;
+  });
+  incoming.forEach(function (s) {
+    if (s && s.id) map[s.id] = mergeSale(map[s.id], s);
+  });
+  return Object.keys(map).map(function (k) { return map[k]; }).sort(function (x, y) {
+    return String(x.timestamp).localeCompare(String(y.timestamp));
+  });
+}
+
+function writeSales(list) {
+  const sh = getSalesSheet();
+  sh.clearContents();
+  const rows = [SALES_HEADERS];
+  list.forEach(function (s) {
+    (s.lines || []).forEach(function (l) {
+      rows.push([
+        s.id || '', Number(s.receiptNo) || '', s.timestamp ? new Date(s.timestamp) : '',
+        s.status || 'completed', s.method || '', s.customer || '', s.paid ? 'yes' : 'no', s.reference || '',
+        l.itemId || '', l.name || '', l.variant || '', l.unit || '', Number(l.qty) || 0,
+        Number(l.price) || 0, Number(l.capitalPrice) || 0, Number(l.lineTotal) || 0,
+        Number(s.subtotal) || 0, Number(s.discount) || 0, Number(s.total) || 0,
+        Number(s.capitalTotal) || 0, Number(s.profit) || 0,
+        s.cashReceived === null || s.cashReceived === undefined ? '' : Number(s.cashReceived),
+        s.change === null || s.change === undefined ? '' : Number(s.change),
+        s.paidAt || '', s.voidedAt || ''
+      ]);
+    });
+  });
+  const n = Math.max(rows.length - 1, 1);
+  // Keep IDs, names and GCash reference numbers as plain text
+  [1, 6, 8, 9, 10, 11, 24, 25].forEach(function (col) { sh.getRange(2, col, n, 1).setNumberFormat('@'); });
+  sh.getRange(1, 1, rows.length, SALES_HEADERS.length).setValues(rows);
+  sh.getRange(2, 3, n, 1).setNumberFormat('yyyy-mm-dd hh:mm');
+  sh.getRange(1, 1, 1, SALES_HEADERS.length).setFontWeight('bold');
+  sh.setFrozenRows(1);
+}
+
 function doGet(e) {
   const cb = (e && e.parameter && e.parameter.callback) ? e.parameter.callback : null;
   try {
-    const sheet = getOrCreateSheet();
-    const rows = sheet.getDataRange().getValues();
-    if (rows.length <= 1) return createRes({ status: 'ok', items: [] }, cb);
-    const headers = rows[0];
-    const items = rows.slice(1).filter(r => r[0] !== '' || r[1] !== '').map(row => {
-      const obj = {};
-      headers.forEach((h, i) => obj[h] = row[i]);
-      obj.price = Number(obj.price) || 0;
-      obj.capitalPrice = Number(obj.capitalPrice) || 0;
-      obj.stock = Number(obj.stock) || 0;
-      obj.lowStockThreshold = Number(obj.lowStockThreshold ?? 5);
-      obj.barcode = String(obj.barcode || '');
-      return obj;
-    });
-    return createRes({ status: 'ok', items }, cb);
+    return createRes({ status: 'ok', version: SCRIPT_VERSION, items: readItems(), sales: readSales() }, cb);
   } catch (err) {
     return createRes({ status: 'error', message: err.toString() }, cb);
   }
@@ -1553,23 +1985,31 @@ function doGet(e) {
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(20000);
   try {
     const payload = JSON.parse(e.postData.contents);
-    const sheet = getOrCreateSheet();
     if (payload.action === 'syncAll' && Array.isArray(payload.items)) {
+      const sheet = getOrCreateSheet();
       sheet.clearContents();
       const rows = [HEADERS];
-      payload.items.forEach(item => {
+      payload.items.forEach(function (item) {
         rows.push([
           item.id || '', item.name || '', item.variant || '', item.category || 'Snacks',
           Number(item.price) || 0, Number(item.capitalPrice) || 0, item.unit || 'pcs',
-          String(item.barcode || ''), Number(item.stock) || 0, Number(item.lowStockThreshold ?? 5)
+          String(item.barcode || ''), Number(item.stock) || 0,
+          Number(item.lowStockThreshold === undefined || item.lowStockThreshold === null ? 5 : item.lowStockThreshold)
         ]);
       });
       sheet.getRange(2, 8, Math.max(rows.length, 10), 1).setNumberFormat('@');
       sheet.getRange(1, 1, rows.length, HEADERS.length).setValues(rows);
-      return createRes({ status: 'ok', count: payload.items.length });
+
+      let merged = null;
+      if (Array.isArray(payload.sales)) {
+        // Merge with what is already in the Sheet, so one device never erases another device's sales
+        merged = mergeSales(readSales(), payload.sales);
+        writeSales(merged);
+      }
+      return createRes({ status: 'ok', version: SCRIPT_VERSION, count: payload.items.length, sales: merged });
     }
     return createRes({ status: 'error', message: 'Invalid payload' });
   } catch (err) {
@@ -1635,6 +2075,7 @@ function createRes(data, cb) {
             document.getElementById('sandbox-warning-box').classList.toggle('hidden', !isRunningInPreviewSandbox());
             updateUrlValidationUI();
             updateLastSyncLabel();
+            updateSalesSyncNotice();
             document.getElementById('sheets-modal').classList.remove('hidden');
         }
 
@@ -1645,6 +2086,7 @@ function createRes(data, cb) {
         function saveSheetsSettings() {
             const url = (document.getElementById('sheets-url-input').value || '').trim();
             const autoSync = document.getElementById('sheets-autosync-toggle').checked;
+            if (url !== sheetsConfig.url) sheetsConfig.salesSupported = undefined;
             sheetsConfig.url = url;
             sheetsConfig.autoSync = autoSync;
             try {
@@ -1655,6 +2097,7 @@ function createRes(data, cb) {
             document.getElementById('sheets-error-box').classList.add('hidden');
             updateUrlValidationUI();
             updateSyncStatusUI(validateSheetsUrl(url).valid ? 'ready' : 'offline');
+            updateSalesSyncNotice();
         }
 
         function disconnectGoogleSheets() {
@@ -1665,6 +2108,7 @@ function createRes(data, cb) {
             updateUrlValidationUI();
             updateLastSyncLabel();
             updateSyncStatusUI('offline');
+            updateSalesSyncNotice();
             showToast('Disconnected Google Sheets URL');
         }
 
@@ -1692,6 +2136,9 @@ function createRes(data, cb) {
             if (state === 'syncing') {
                 dot.className += 'bg-amber-500 animate-pulse';
                 label.textContent = 'Syncing...';
+            } else if ((state === 'synced' || state === 'ready') && sheetsConfig.salesSupported === false) {
+                dot.className += 'bg-amber-500';
+                label.textContent = 'Update Script';
             } else if (state === 'synced' || state === 'ready') {
                 dot.className += 'bg-emerald-500';
                 label.textContent = 'Sheets Synced';
@@ -1775,13 +2222,19 @@ function createRes(data, cb) {
 
                 if (data && data.status === 'ok' && Array.isArray(data.items)) {
                     document.getElementById('sheets-error-box').classList.add('hidden');
+                    applyRemoteSales(data, manual);
                     if (data.items.length === 0) {
                         if (manual) {
                             showToast('Google Sheet is empty! Click "Push to Sheet" to upload your items.', 'warning');
                         }
                         updateSyncStatusUI('ready');
+                    } else if (!manual && sheetsConfig.pendingPush) {
+                        // This device has changes the Sheet doesn't have yet — keep local stock and push it.
+                        updateSyncStatusUI('syncing');
+                        scheduleAutoPush();
                     } else {
                         items = data.items.map(normalizeItem);
+                        sheetsConfig.pendingPush = false;
                         if (!findItem(activeItemId)) {
                             activeItemId = items[0] ? items[0].id : null;
                         }
@@ -1816,12 +2269,16 @@ function createRes(data, cb) {
                 if (manual) showToast(check.message, 'warning');
                 return;
             }
-            if (isSyncing) return;
+            if (isSyncing) {
+                // Another sync is running; retry shortly so a sale is never left un-pushed.
+                if (!manual) setTimeout(() => pushToGoogleSheets(false), 1500);
+                return;
+            }
             isSyncing = true;
             updateSyncStatusUI('syncing');
             toggleSheetButtons(true);
 
-            const bodyPayload = JSON.stringify({ action: 'syncAll', items });
+            const bodyPayload = JSON.stringify({ action: 'syncAll', items, sales });
 
             try {
                 let syncedOk = false;
@@ -1837,6 +2294,15 @@ function createRes(data, cb) {
                     const data = await res.json();
                     if (data && data.status === 'ok') {
                         syncedOk = true;
+                        if (Array.isArray(data.sales)) {
+                            // New script: it returns the merged sales from every device
+                            sheetsConfig.salesSupported = true;
+                            mergeRemoteSales(data.sales);
+                        } else if (!data.version) {
+                            sheetsConfig.salesSupported = false;
+                        }
+                        persistSheetsConfig();
+                        updateSalesSyncNotice();
                     } else {
                         throw new Error((data && data.message) || 'Sync error');
                     }
@@ -1859,6 +2325,7 @@ function createRes(data, cb) {
 
                 if (syncedOk) {
                     document.getElementById('sheets-error-box').classList.add('hidden');
+                    sheetsConfig.pendingPush = false;
                     sheetsConfig.lastSync = new Date().toISOString();
                     localStorage.setItem(STORAGE_KEYS.SHEETS_CONFIG, JSON.stringify(sheetsConfig));
                     updateLastSyncLabel();
@@ -1876,6 +2343,132 @@ function createRes(data, cb) {
                 isSyncing = false;
                 toggleSheetButtons(false);
             }
+        }
+
+        /* ---------- Sales <-> Google Sheet ("Sales" tab) ---------- */
+        function normalizeSale(s) {
+            const numOrNull = v => (v === null || v === undefined || v === '') ? null : Number(v);
+            return {
+                ...s,
+                id: String(s.id || ''),
+                receiptNo: Number(s.receiptNo) || 0,
+                timestamp: String(s.timestamp || ''),
+                status: s.status === 'void' ? 'void' : 'completed',
+                method: ['cash', 'gcash', 'utang'].includes(s.method) ? s.method : 'cash',
+                customer: String(s.customer || ''),
+                reference: String(s.reference || ''),
+                paid: Boolean(s.paid),
+                paidAt: s.paidAt || null,
+                voidedAt: s.voidedAt || null,
+                subtotal: Number(s.subtotal) || 0,
+                discount: Number(s.discount) || 0,
+                total: Number(s.total) || 0,
+                capitalTotal: Number(s.capitalTotal) || 0,
+                profit: Number(s.profit) || 0,
+                cashReceived: numOrNull(s.cashReceived),
+                change: numOrNull(s.change),
+                lines: (Array.isArray(s.lines) ? s.lines : []).map(l => ({
+                    itemId: String(l.itemId || ''),
+                    name: String(l.name || ''),
+                    variant: String(l.variant || ''),
+                    unit: String(l.unit || 'pcs'),
+                    qty: Number(l.qty) || 0,
+                    price: Number(l.price) || 0,
+                    capitalPrice: Number(l.capitalPrice) || 0,
+                    lineTotal: Number(l.lineTotal) || 0
+                }))
+            };
+        }
+
+        // Same sale seen on two devices: a void or a "paid" mark always wins.
+        function mergeSaleRecords(a, b) {
+            if (!a) return b;
+            if (!b) return a;
+            const m = { ...a, ...b };
+            if (a.status === 'void' || b.status === 'void') {
+                m.status = 'void';
+                m.voidedAt = a.voidedAt || b.voidedAt || null;
+            }
+            if (a.paid || b.paid) {
+                m.paid = true;
+                m.paidAt = a.paidAt || b.paidAt || null;
+            }
+            return m;
+        }
+
+        // Merges sales from the Sheet into this device. Returns true if this device has
+        // something the Sheet doesn't (a new sale, a void or a payment) and should push.
+        function mergeRemoteSales(remoteList) {
+            const saleKey = s => (Number(s.receiptNo) || 0) + '|' + Math.round(new Date(s.timestamp).getTime() / 1000);
+            const map = new Map(sales.map(s => [s.id, s]));
+            const localKeys = new Set(sales.map(saleKey));
+            const remoteIds = new Set();
+            let changed = false;
+            let needsPush = false;
+
+            remoteList.forEach(raw => {
+                const r = normalizeSale(raw);
+                if (!r.id || !r.timestamp || !r.lines.length) return;
+                if (r.id.startsWith('legacy_') && localKeys.has(saleKey(r))) return; // already have it
+                remoteIds.add(r.id);
+                const local = map.get(r.id);
+                const merged = mergeSaleRecords(r, local);
+                if (!local || merged.status !== local.status || merged.paid !== local.paid) changed = true;
+                if (merged.status !== r.status || merged.paid !== r.paid) needsPush = true;
+                map.set(r.id, merged);
+            });
+            if (sales.some(s => !remoteIds.has(s.id))) needsPush = true;
+
+            if (changed) {
+                sales = [...map.values()].sort((x, y) => String(y.timestamp).localeCompare(String(x.timestamp)));
+                saveSales(false);
+                renderAll();
+            }
+            return needsPush;
+        }
+
+        function applyRemoteSales(data, manual) {
+            if (Array.isArray(data.sales)) {
+                sheetsConfig.salesSupported = true;
+                const before = sales.length;
+                const needsPush = mergeRemoteSales(data.sales);
+                if (manual && sales.length > before) {
+                    showToast(`Loaded ${sales.length - before} sale(s) from Google Sheets`);
+                }
+                if (needsPush) setTimeout(() => maybeAutoPush(), 50);
+            } else {
+                sheetsConfig.salesSupported = false;
+                if (manual) showToast('Your Apps Script is the old version — sales are not saved to the Sheet yet.', 'warning');
+            }
+            persistSheetsConfig();
+            updateSalesSyncNotice();
+        }
+
+        function updateSalesSyncNotice() {
+            const connected = Boolean(sheetsConfig.url) && validateSheetsUrl(sheetsConfig.url).valid;
+            const sup = sheetsConfig.salesSupported;
+            let cls, html;
+            if (!connected) {
+                cls = 'bg-slate-50 border-slate-200 text-slate-600';
+                html = 'Sales are saved on this device only. Connect Google Sheets in <strong>Sync</strong> to back them up.';
+            } else if (sup === true) {
+                cls = 'bg-emerald-50 border-emerald-200 text-emerald-800';
+                html = '✓ Sales are saved to the <strong>Sales</strong> tab of your Google Sheet and shared across your devices.';
+            } else if (sup === false) {
+                cls = 'bg-amber-50 border-amber-300 text-amber-900';
+                html = '⚠️ <strong>Sales are not being saved to your Google Sheet yet</strong> — your Apps Script is the old version. ' +
+                    'Open <strong>Sync</strong> &rarr; <strong>Copy Apps Script</strong>, paste it over the old code in Apps Script, then ' +
+                    '<strong>Deploy &rarr; Manage deployments &rarr; Edit (✏️) &rarr; Version: New version &rarr; Deploy</strong>.';
+            } else {
+                cls = 'bg-slate-50 border-slate-200 text-slate-600';
+                html = 'Checking whether your Google Sheet can store sales… Tap <strong>Pull from Sheet</strong> to check now.';
+            }
+            ['sheets-sales-status', 'sales-sync-note'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.className = 'rounded-xl border px-3 py-2 text-[11px] sm:text-xs leading-relaxed ' + cls;
+                el.innerHTML = html;
+            });
         }
 
         function toggleSheetButtons(disabled) {
@@ -1962,6 +2555,657 @@ function createRes(data, cb) {
             if (html5QrCode && html5QrCode.isScanning) {
                 html5QrCode.stop().catch(() => {});
             }
+        }
+
+        /* =========================================================
+        15. POS — CART
+        ========================================================= */
+        function saveCart() {
+            try { localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart)); } catch (e) { console.error(e); }
+        }
+
+        function saveSales(triggerCloudSync = true) {
+            try {
+                localStorage.setItem(STORAGE_KEYS.SALES, JSON.stringify(sales));
+            } catch (e) {
+                console.error('Failed to save sales:', e);
+                showToast('Phone storage is full — export your sales CSV soon.', 'warning');
+            }
+            if (triggerCloudSync) maybeAutoPush();
+        }
+
+        function toggleQuickAdd(on) {
+            posSettings.quickAdd = Boolean(on);
+            try { localStorage.setItem(STORAGE_KEYS.POS_SETTINGS, JSON.stringify(posSettings)); } catch (e) {}
+            showToast(on ? 'Scan / Enter now adds to cart' : 'Scan / Enter now only shows the price');
+        }
+
+        function roundMoney(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+        function padReceipt(n) { return String(n || 0).padStart(5, '0'); }
+        function dateKey(d = new Date()) {
+            const x = new Date(d);
+            return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+        }
+        function formatDateTime(iso) {
+            return new Date(iso).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+        }
+        function formatTime(iso) {
+            return new Date(iso).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' });
+        }
+
+        function getCartQty(id) {
+            const line = cart.find(l => l.id === id);
+            return line ? line.qty : 0;
+        }
+
+        function getCartTotals() {
+            const lines = cart.map(l => ({ id: l.id, qty: l.qty, item: findItem(l.id) })).filter(l => l.item && l.qty > 0);
+            const subtotal = roundMoney(lines.reduce((s, l) => s + l.qty * l.item.price, 0));
+            const capital = roundMoney(lines.reduce((s, l) => s + l.qty * (l.item.capitalPrice || 0), 0));
+            const count = lines.reduce((s, l) => s + l.qty, 0);
+            return { lines, subtotal, capital, count };
+        }
+
+        function addToCart(id, qty = 1) {
+            const item = findItem(id);
+            if (!item) return false;
+            const inCart = getCartQty(id);
+            if (inCart + qty > item.stock) {
+                showToast(item.stock <= 0
+                    ? `${item.name} is out of stock.`
+                    : `Only ${item.stock} ${item.unit} of ${item.name} in stock (${inCart} already in cart).`, 'warning');
+                return false;
+            }
+            const line = cart.find(l => l.id === id);
+            if (line) line.qty += qty; else cart.push({ id, qty });
+            saveCart();
+            refreshCartViews();
+            pulseCartBar();
+            return true;
+        }
+
+        function setCartQty(id, value) {
+            const item = findItem(id);
+            let qty = parseInt(value, 10);
+            if (!item || isNaN(qty) || qty <= 0) {
+                removeFromCart(id);
+                return;
+            }
+            if (qty > item.stock) {
+                qty = item.stock;
+                showToast(`Only ${item.stock} ${item.unit} of ${item.name} in stock.`, 'warning');
+            }
+            if (qty <= 0) {
+                removeFromCart(id);
+                return;
+            }
+            const line = cart.find(l => l.id === id);
+            if (line) line.qty = qty;
+            saveCart();
+            refreshCartViews();
+        }
+
+        function changeCartQty(id, delta) {
+            setCartQty(id, getCartQty(id) + delta);
+        }
+
+        function removeFromCart(id) {
+            cart = cart.filter(l => l.id !== id);
+            saveCart();
+            refreshCartViews();
+        }
+
+        function confirmClearCart() {
+            if (!cart.length) return;
+            openConfirmModal('Clear current sale?', 'All items will be removed from the cart. Stock is not affected.', () => {
+                cart = [];
+                saveCart();
+                refreshCartViews();
+            });
+        }
+
+        function refreshCartViews() {
+            renderCart();
+            renderGrid();
+            const shown = displayedItemId ? findItem(displayedItemId) : null;
+            if (shown) renderPriceDisplay(shown, false);
+        }
+
+        function pulseCartBar() {
+            const el = document.getElementById('mobile-cart-bar');
+            if (!el) return;
+            el.classList.remove('animate-pop');
+            void el.offsetWidth;
+            el.classList.add('animate-pop');
+        }
+
+        function openMobileCart() {
+            document.getElementById('cart-wrap').classList.remove('hidden');
+        }
+
+        function closeMobileCart() {
+            document.getElementById('cart-wrap').classList.add('hidden');
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cart-lines');
+            if (!container) return;
+            const { lines, subtotal, capital, count } = getCartTotals();
+
+            if (lines.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center px-6 py-10 text-slate-400">
+                        <div class="text-4xl mb-2">🛒</div>
+                        <p class="text-sm font-bold text-slate-600">Cart is empty</p>
+                        <p class="text-xs mt-1">Scan a barcode or tap <strong>+ Cart</strong> on any product.</p>
+                    </div>`;
+            } else {
+                container.innerHTML = lines.map(({ item, qty }) => `
+                    <div class="px-4 py-3 space-y-1.5">
+                        <div class="flex items-start gap-2">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(item.name)}</p>
+                                <p class="text-[11px] text-slate-500 truncate">${item.variant ? escapeHtml(item.variant) + ' &bull; ' : ''}${formatPHP(item.price)} / ${escapeHtml(item.unit)}</p>
+                            </div>
+                            <button onclick="removeFromCart('${item.id}')" class="p-1 -mr-1 rounded-lg text-slate-300 hover:text-red-600 hover:bg-red-50 shrink-0" title="Remove">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path></svg>
+                            </button>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1">
+                                <button onclick="changeCartQty('${item.id}', -1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-base">−</button>
+                                <input type="number" min="1" value="${qty}" onchange="setCartQty('${item.id}', this.value)"
+                                    class="w-12 h-8 text-center rounded-lg border border-slate-200 text-sm font-extrabold tabular-nums outline-none focus:border-emerald-500">
+                                <button onclick="changeCartQty('${item.id}', 1)" class="w-8 h-8 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-base">+</button>
+                            </div>
+                            <div class="text-right text-base font-black text-slate-900 tabular-nums">${formatPHP(qty * item.price)}</div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            const label = `${count} item${count !== 1 ? 's' : ''}`;
+            document.getElementById('cart-count-badge').textContent = count;
+            document.getElementById('cart-items-label').textContent = label;
+            document.getElementById('cart-profit').textContent = formatPHP(subtotal - capital);
+            document.getElementById('cart-total').textContent = formatPHP(subtotal);
+            const chargeBtn = document.getElementById('cart-charge-btn');
+            chargeBtn.textContent = lines.length ? `Charge ${formatPHP(subtotal)}` : 'Charge';
+            chargeBtn.disabled = lines.length === 0;
+            document.getElementById('mobile-cart-count').textContent = label;
+            document.getElementById('mobile-cart-total').textContent = formatPHP(subtotal);
+            document.getElementById('quick-add-toggle').checked = Boolean(posSettings.quickAdd);
+        }
+
+        /* =========================================================
+        16. POS — CHECKOUT
+        ========================================================= */
+        let checkoutMethod = 'cash';
+
+        function openCheckout() {
+            const { lines } = getCartTotals();
+            if (!lines.length) {
+                showToast('Cart is empty.', 'warning');
+                return;
+            }
+            checkoutMethod = 'cash';
+            ['co-cash', 'co-discount', 'co-ref', 'co-customer'].forEach(id => { document.getElementById(id).value = ''; });
+            const customers = [...new Set(sales.filter(s => s.method === 'utang' && s.customer).map(s => s.customer))];
+            document.getElementById('customer-suggestions').innerHTML = customers.map(c => `<option value="${escapeHtml(c)}">`).join('');
+            closeMobileCart();
+            document.getElementById('checkout-modal').classList.remove('hidden');
+            updateCheckoutUI();
+            setTimeout(() => document.getElementById('co-cash').focus(), 80);
+        }
+
+        function closeCheckout() {
+            document.getElementById('checkout-modal').classList.add('hidden');
+        }
+
+        function setPayMethod(method) {
+            checkoutMethod = method;
+            updateCheckoutUI();
+            const focusId = method === 'cash' ? 'co-cash' : method === 'gcash' ? 'co-ref' : 'co-customer';
+            setTimeout(() => document.getElementById(focusId).focus(), 30);
+        }
+
+        function setCashAmount(value) {
+            document.getElementById('co-cash').value = value;
+            updateCheckoutUI();
+        }
+
+        function getCheckoutTotals() {
+            const t = getCartTotals();
+            const rawDiscount = roundMoney(parseFloat(document.getElementById('co-discount').value) || 0);
+            const discount = Math.min(t.subtotal, Math.max(0, rawDiscount));
+            return { ...t, discount, total: roundMoney(t.subtotal - discount) };
+        }
+
+        function updateCheckoutUI() {
+            const t = getCheckoutTotals();
+            const m = checkoutMethod;
+
+            document.getElementById('co-total').textContent = formatPHP(t.total);
+            document.getElementById('co-sub').textContent =
+                `${t.count} item${t.count !== 1 ? 's' : ''} • Subtotal ${formatPHP(t.subtotal)}` +
+                (t.discount > 0 ? ` • Discount −${formatPHP(t.discount)}` : '');
+
+            const styles = {
+                cash: 'bg-emerald-600 border-emerald-600 text-white',
+                gcash: 'bg-sky-600 border-sky-600 text-white',
+                utang: 'bg-amber-500 border-amber-500 text-white'
+            };
+            document.querySelectorAll('[data-pay-method]').forEach(btn => {
+                const active = btn.dataset.payMethod === m;
+                btn.className = 'py-2.5 rounded-xl border-2 text-sm font-extrabold transition-all ' +
+                    (active ? styles[btn.dataset.payMethod] + ' shadow-sm' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50');
+            });
+
+            document.getElementById('co-cash-section').classList.toggle('hidden', m !== 'cash');
+            document.getElementById('co-gcash-section').classList.toggle('hidden', m !== 'gcash');
+            document.getElementById('co-utang-section').classList.toggle('hidden', m !== 'utang');
+
+            let valid = t.lines.length > 0;
+
+            if (m === 'cash') {
+                const denoms = [20, 50, 100, 200, 500, 1000];
+                const options = [t.total, ...denoms.filter(d => d > t.total)].slice(0, 6);
+                document.getElementById('co-quick-cash').innerHTML = options.map((v, i) => `
+                    <button type="button" onclick="setCashAmount(${v})"
+                        class="py-2 rounded-lg border text-xs font-extrabold tabular-nums transition-colors ${i === 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}">
+                        ${i === 0 ? 'Exact' : '₱' + v.toLocaleString('en-PH')}
+                    </button>`).join('');
+
+                const raw = document.getElementById('co-cash').value;
+                const cash = parseFloat(raw);
+                const box = document.getElementById('co-change-box');
+                const label = document.getElementById('co-change-label');
+                const val = document.getElementById('co-change');
+                if (raw === '' || isNaN(cash)) {
+                    box.className = 'rounded-2xl border-2 px-4 py-3 flex items-center justify-between bg-slate-50 border-slate-200 text-slate-500';
+                    label.textContent = 'Change (Sukli)';
+                    val.textContent = '—';
+                    valid = false;
+                } else if (roundMoney(cash) < t.total) {
+                    box.className = 'rounded-2xl border-2 px-4 py-3 flex items-center justify-between bg-red-50 border-red-200 text-red-700';
+                    label.textContent = 'Kulang (Short)';
+                    val.textContent = formatPHP(t.total - cash);
+                    valid = false;
+                } else {
+                    box.className = 'rounded-2xl border-2 px-4 py-3 flex items-center justify-between bg-emerald-50 border-emerald-300 text-emerald-800';
+                    label.textContent = 'Change (Sukli)';
+                    val.textContent = formatPHP(cash - t.total);
+                }
+            } else if (m === 'utang') {
+                valid = valid && document.getElementById('co-customer').value.trim().length > 0;
+            }
+
+            document.getElementById('co-complete').disabled = !valid;
+            return valid;
+        }
+
+        function completeSale() {
+            if (!updateCheckoutUI()) {
+                if (checkoutMethod === 'cash') showToast('Enter cash received (at least the total).', 'warning');
+                else if (checkoutMethod === 'utang') showToast('Enter the customer name for utang.', 'warning');
+                return;
+            }
+            const t = getCheckoutTotals();
+            const short = t.lines.find(l => l.qty > l.item.stock);
+            if (short) {
+                showToast(`Not enough stock for ${short.item.name} (only ${short.item.stock}).`, 'warning');
+                return;
+            }
+
+            const m = checkoutMethod;
+            const cash = m === 'cash' ? roundMoney(parseFloat(document.getElementById('co-cash').value)) : null;
+            const sale = {
+                id: 'S' + Date.now(),
+                receiptNo: sales.reduce((mx, s) => Math.max(mx, Number(s.receiptNo) || 0), 0) + 1,
+                timestamp: new Date().toISOString(),
+                lines: t.lines.map(l => ({
+                    itemId: l.item.id,
+                    name: l.item.name,
+                    variant: l.item.variant || '',
+                    unit: l.item.unit,
+                    qty: l.qty,
+                    price: l.item.price,
+                    capitalPrice: l.item.capitalPrice || 0,
+                    lineTotal: roundMoney(l.qty * l.item.price)
+                })),
+                subtotal: t.subtotal,
+                discount: t.discount,
+                total: t.total,
+                capitalTotal: t.capital,
+                profit: roundMoney(t.total - t.capital),
+                method: m,
+                cashReceived: cash,
+                change: m === 'cash' ? roundMoney(cash - t.total) : null,
+                reference: m === 'gcash' ? document.getElementById('co-ref').value.trim() : '',
+                customer: m === 'utang' ? document.getElementById('co-customer').value.trim() : '',
+                paid: m !== 'utang',
+                paidAt: null,
+                status: 'completed'
+            };
+
+            // Deduct stock
+            t.lines.forEach(l => { l.item.stock = Math.max(0, l.item.stock - l.qty); });
+
+            sales.unshift(sale);
+            saveSales(false);
+            cart = [];
+            saveCart();
+            saveItems(); // pushes items + sales to Google Sheets if auto-sync is on
+
+            closeCheckout();
+            renderAll();
+            showReceipt(sale.id, false);
+
+            const needRestock = t.lines.filter(l => getStockStatus(l.item) !== 'in').map(l => l.item.name);
+            if (needRestock.length) showToast(`Restock soon: ${needRestock.join(', ')}`, 'warning');
+        }
+
+        /* =========================================================
+        17. POS — RECEIPT
+        ========================================================= */
+        function receiptHtml(sale) {
+            const money = n => Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const row = (l, r, cls = '') => `<div class="flex justify-between gap-2 ${cls}"><span>${l}</span><span class="tabular-nums text-right">${r}</span></div>`;
+            const rule = '<div class="border-t border-dashed border-slate-400 my-2"></div>';
+
+            let payment = '';
+            if (sale.method === 'cash') {
+                payment = row('Cash', money(sale.cashReceived)) + row('Change', money(sale.change), 'font-bold');
+            } else if (sale.method === 'gcash') {
+                payment = row('Paid via', 'GCash') + (sale.reference ? row('Ref #', escapeHtml(sale.reference)) : '');
+            } else {
+                payment = row('Utang of', escapeHtml(sale.customer)) + row('Status', sale.paid ? 'PAID' : 'UNPAID', 'font-bold');
+            }
+
+            return `
+                <div class="text-center space-y-0.5">
+                    <p class="text-sm font-black tracking-wide">${escapeHtml(STORE_NAME)}</p>
+                    <p>Sales Slip #${padReceipt(sale.receiptNo)}</p>
+                    <p>${formatDateTime(sale.timestamp)}</p>
+                    ${sale.status === 'void' ? '<p class="font-black text-red-600 pt-1">*** VOIDED ***</p>' : ''}
+                </div>
+                ${rule}
+                ${sale.lines.map(l => `
+                    <div class="mb-1">
+                        <p class="font-bold">${escapeHtml(l.name)}${l.variant ? ' (' + escapeHtml(l.variant) + ')' : ''}</p>
+                        ${row(`&nbsp;&nbsp;${l.qty} x ${money(l.price)}`, money(l.lineTotal))}
+                    </div>`).join('')}
+                ${rule}
+                ${row('Subtotal', money(sale.subtotal))}
+                ${sale.discount > 0 ? row('Discount', '-' + money(sale.discount)) : ''}
+                ${row('TOTAL', '₱' + money(sale.total), 'text-sm font-black')}
+                ${payment}
+                ${rule}
+                <p class="text-center font-bold">Salamat po! Balik po kayo!</p>
+                <p class="text-center text-[10px] text-slate-500">This is not an official receipt.</p>
+            `;
+        }
+
+        function showReceipt(saleId, fromHistory = true) {
+            const sale = sales.find(s => s.id === saleId);
+            if (!sale) return;
+            document.getElementById('receipt-print').innerHTML = receiptHtml(sale);
+            document.getElementById('receipt-modal-title').textContent = fromHistory
+                ? `Receipt #${padReceipt(sale.receiptNo)}`
+                : `✅ Sale Complete — ${formatPHP(sale.total)}`;
+            document.getElementById('receipt-close-btn').textContent = fromHistory ? 'Close' : 'New Sale';
+            document.getElementById('receipt-modal').classList.remove('hidden');
+        }
+
+        function printReceipt() {
+            window.print();
+        }
+
+        function closeReceipt() {
+            document.getElementById('receipt-modal').classList.add('hidden');
+            // On desktop, put the cursor back in the search box so the next scan goes straight in
+            if (window.matchMedia('(min-width: 1024px)').matches &&
+                document.getElementById('sales-modal').classList.contains('hidden')) {
+                document.getElementById('search-input').focus();
+            }
+        }
+
+        /* =========================================================
+        18. POS — SALES REPORT, VOIDS, UTANG & CSV EXPORT
+        ========================================================= */
+        let salesFilter = 'day'; // 'day' | 'utang'
+
+        function getUnpaidUtang() {
+            return sales.filter(s => s.status !== 'void' && s.method === 'utang' && !s.paid);
+        }
+
+        function renderSalesKPIs() {
+            const today = dateKey();
+            const todays = sales.filter(s => s.status !== 'void' && dateKey(s.timestamp) === today);
+            const total = todays.reduce((sum, s) => sum + (Number(s.total) || 0), 0);
+            const profit = todays.reduce((sum, s) => sum + (Number(s.profit) || 0), 0);
+            document.getElementById('kpi-today-sales').textContent = formatPHP(total);
+            document.getElementById('kpi-today-count').textContent =
+                `${todays.length} sale${todays.length !== 1 ? 's' : ''} • ${formatPHP(profit)} profit`;
+            document.getElementById('header-sales-total').textContent = formatPHP(total);
+        }
+
+        function openSalesModal() {
+            salesFilter = 'day';
+            document.getElementById('sales-date').value = dateKey();
+            renderSales();
+            updateSalesSyncNotice();
+            document.getElementById('sales-modal').classList.remove('hidden');
+        }
+
+        function closeSalesModal() {
+            document.getElementById('sales-modal').classList.add('hidden');
+        }
+
+        function setSalesFilter(f) {
+            salesFilter = f;
+            renderSales();
+        }
+
+        function setSalesDateToday() {
+            document.getElementById('sales-date').value = dateKey();
+            setSalesFilter('day');
+        }
+
+        function shiftSalesDate(delta) {
+            const v = document.getElementById('sales-date').value || dateKey();
+            const [y, m, d] = v.split('-').map(Number);
+            document.getElementById('sales-date').value = dateKey(new Date(y, m - 1, d + delta));
+            setSalesFilter('day');
+        }
+
+        function saleRowHtml(s) {
+            const isVoid = s.status === 'void';
+            const badge = {
+                cash: 'bg-emerald-100 text-emerald-800',
+                gcash: 'bg-sky-100 text-sky-800',
+                utang: 'bg-amber-100 text-amber-800'
+            }[s.method] || 'bg-slate-100 text-slate-700';
+            const summary = s.lines.map(l => `${l.qty}× ${l.name}`).join(', ');
+            const showDate = salesFilter === 'utang';
+
+            return `
+                <div class="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 ${isVoid ? 'opacity-60' : ''}">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
+                            <span class="font-mono">#${padReceipt(s.receiptNo)}</span>
+                            <span class="text-xs font-semibold text-slate-400">${showDate ? formatDateTime(s.timestamp) : formatTime(s.timestamp)}</span>
+                            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${badge}">${PAY_LABELS[s.method] || s.method}${s.method === 'utang' ? ' — ' + escapeHtml(s.customer) : ''}</span>
+                            ${s.method === 'utang' && !isVoid ? (s.paid
+                                ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-800">PAID</span>'
+                                : '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-red-100 text-red-700">UNPAID</span>') : ''}
+                            ${isVoid ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-red-600 text-white">VOID</span>' : ''}
+                        </p>
+                        <p class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(summary)}</p>
+                    </div>
+                    <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                        <div class="text-right">
+                            <p class="text-sm font-black tabular-nums ${isVoid ? 'line-through text-slate-400' : 'text-slate-900'}">${formatPHP(s.total)}</p>
+                            <p class="text-[10px] font-bold tabular-nums ${isVoid ? 'text-slate-400' : 'text-emerald-700'}">+${formatPHP(s.profit)} profit</p>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button onclick="showReceipt('${s.id}', true)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Receipt</button>
+                            ${s.method === 'utang' && !s.paid && !isVoid ? `<button onclick="markUtangPaid('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-bold">Paid</button>` : ''}
+                            ${!isVoid ? `<button onclick="voidSale('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">Void</button>` : ''}
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        function renderSales() {
+            const body = document.getElementById('sales-body');
+            if (!body) return;
+            const unpaid = getUnpaidUtang();
+            const unpaidTotal = unpaid.reduce((sum, s) => sum + s.total, 0);
+
+            const pill = (key, label) => `
+                <button onclick="setSalesFilter('${key}')" class="h-8 px-3 rounded-lg text-xs font-bold border transition-colors ${salesFilter === key
+                    ? (key === 'utang' ? 'bg-amber-500 border-amber-500 text-white' : 'bg-emerald-600 border-emerald-600 text-white')
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'}">${label}</button>`;
+            document.getElementById('sales-filter-pills').innerHTML =
+                pill('day', '📅 Daily') + pill('utang', `📒 Unpaid Utang (${unpaid.length})`);
+            document.getElementById('sales-date-controls').classList.toggle('hidden', salesFilter !== 'day');
+
+            if (salesFilter === 'utang') {
+                const byCustomer = {};
+                unpaid.forEach(s => { byCustomer[s.customer] = (byCustomer[s.customer] || 0) + s.total; });
+                const chips = Object.entries(byCustomer).sort((a, b) => b[1] - a[1]).map(([name, amt]) => `
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-xs font-bold text-slate-700">
+                        ${escapeHtml(name)} <span class="text-amber-700 tabular-nums">${formatPHP(amt)}</span>
+                    </span>`).join('');
+
+                body.innerHTML = `
+                    <div class="p-4 sm:p-5 bg-amber-50/60 border-b border-amber-100 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs font-bold text-amber-800 uppercase tracking-wider">Total Unpaid Utang</p>
+                            <p class="text-2xl font-black text-amber-800 tabular-nums">${formatPHP(unpaidTotal)}</p>
+                        </div>
+                        ${chips ? `<div class="flex flex-wrap gap-1.5">${chips}</div>` : ''}
+                    </div>
+                    <div class="divide-y divide-slate-100">
+                        ${unpaid.length ? unpaid.map(saleRowHtml).join('') : '<p class="p-10 text-center text-sm text-slate-400">No unpaid utang. 🎉</p>'}
+                    </div>`;
+                return;
+            }
+
+            const date = document.getElementById('sales-date').value || dateKey();
+            const daySales = sales.filter(s => dateKey(s.timestamp) === date);
+            const ok = daySales.filter(s => s.status !== 'void');
+            const gross = ok.reduce((sum, s) => sum + s.total, 0);
+            const profit = ok.reduce((sum, s) => sum + s.profit, 0);
+            const units = ok.reduce((sum, s) => sum + s.lines.reduce((a, l) => a + l.qty, 0), 0);
+            const byMethod = { cash: 0, gcash: 0, utang: 0 };
+            ok.forEach(s => { byMethod[s.method] = (byMethod[s.method] || 0) + s.total; });
+            const voids = daySales.length - ok.length;
+
+            const agg = {};
+            ok.forEach(s => s.lines.forEach(l => {
+                const key = l.itemId + '|' + l.name;
+                if (!agg[key]) agg[key] = { name: l.name, variant: l.variant, qty: 0, total: 0 };
+                agg[key].qty += l.qty;
+                agg[key].total += l.lineTotal;
+            }));
+            const top = Object.values(agg).sort((a, b) => b.qty - a.qty).slice(0, 5);
+
+            const tile = (label, value, cls = 'text-slate-900') => `
+                <div class="bg-white rounded-2xl border border-slate-200 px-3.5 py-3">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">${label}</p>
+                    <p class="text-lg font-black tabular-nums mt-0.5 ${cls}">${value}</p>
+                </div>`;
+
+            body.innerHTML = `
+                <div class="p-4 sm:p-5 space-y-4 bg-slate-50/60 border-b border-slate-100">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        ${tile('Gross Sales', formatPHP(gross), 'text-emerald-700')}
+                        ${tile('Profit', formatPHP(profit), 'text-emerald-700')}
+                        ${tile('Transactions', ok.length + (voids ? ` <span class="text-xs text-red-500 font-bold">(${voids} void)</span>` : ''))}
+                        ${tile('Units Sold', units.toLocaleString())}
+                    </div>
+                    <div class="grid grid-cols-3 gap-2.5 text-xs font-bold">
+                        <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 flex justify-between"><span class="text-emerald-800">💵 Cash</span><span class="tabular-nums">${formatPHP(byMethod.cash)}</span></div>
+                        <div class="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 flex justify-between"><span class="text-sky-800">📱 GCash</span><span class="tabular-nums">${formatPHP(byMethod.gcash)}</span></div>
+                        <div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 flex justify-between"><span class="text-amber-800">📒 Utang</span><span class="tabular-nums">${formatPHP(byMethod.utang)}</span></div>
+                    </div>
+                    ${top.length ? `
+                    <div>
+                        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Top Sellers</p>
+                        <div class="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
+                            ${top.map((t, i) => `
+                                <div class="px-3 py-2 flex items-center justify-between text-xs">
+                                    <span class="min-w-0 truncate"><span class="font-black text-slate-400 mr-1.5">${i + 1}</span><span class="font-bold text-slate-800">${escapeHtml(t.name)}</span>${t.variant ? ` <span class="text-slate-500">(${escapeHtml(t.variant)})</span>` : ''}</span>
+                                    <span class="shrink-0 font-bold text-slate-600 tabular-nums">${t.qty} sold • ${formatPHP(t.total)}</span>
+                                </div>`).join('')}
+                        </div>
+                    </div>` : ''}
+                </div>
+                <div class="divide-y divide-slate-100">
+                    ${daySales.length ? daySales.map(saleRowHtml).join('') : '<p class="p-10 text-center text-sm text-slate-400">No sales on this day yet.</p>'}
+                </div>`;
+        }
+
+        function voidSale(id) {
+            const s = sales.find(x => x.id === id);
+            if (!s || s.status === 'void') return;
+            openConfirmModal(
+                `Void sale #${padReceipt(s.receiptNo)}?`,
+                `This cancels the ${formatPHP(s.total)} sale and puts the items back into stock.`,
+                () => {
+                    s.lines.forEach(l => {
+                        const item = findItem(l.itemId);
+                        if (item) item.stock = (Number(item.stock) || 0) + l.qty;
+                    });
+                    s.status = 'void';
+                    s.voidedAt = new Date().toISOString();
+                    saveSales(false);
+                    saveItems();
+                    renderAll();
+                    showToast('Sale voided — stock restored');
+                }
+            );
+        }
+
+        function markUtangPaid(id) {
+            const s = sales.find(x => x.id === id);
+            if (!s) return;
+            s.paid = true;
+            s.paidAt = new Date().toISOString();
+            saveSales();
+            renderAll();
+            showToast(`${s.customer} paid ${formatPHP(s.total)}`);
+        }
+
+        function exportSalesCSV() {
+            if (!sales.length) {
+                showToast('No sales to export yet.', 'warning');
+                return;
+            }
+            const header = ['Receipt No', 'Date', 'Time', 'Status', 'Payment', 'Customer', 'Utang Paid', 'Item', 'Variant', 'Qty', 'Unit Price', 'Capital', 'Line Total', 'Sale Discount', 'Sale Total', 'Sale Profit'];
+            const esc = v => {
+                const str = String(v ?? '');
+                return /[",\n]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
+            };
+            const rows = [header];
+            [...sales].reverse().forEach(s => s.lines.forEach(l => {
+                rows.push([
+                    padReceipt(s.receiptNo), dateKey(s.timestamp), formatTime(s.timestamp), s.status,
+                    PAY_LABELS[s.method] || s.method, s.customer || '', s.method === 'utang' ? (s.paid ? 'yes' : 'no') : '',
+                    l.name, l.variant, l.qty, l.price, l.capitalPrice, l.lineTotal, s.discount, s.total, s.profit
+                ]);
+            }));
+            const csv = '\ufeff' + rows.map(r => r.map(esc).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `sales-${dateKey()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+            showToast('Sales CSV downloaded');
         }
 
         window.addEventListener('DOMContentLoaded', initApp);
