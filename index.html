@@ -116,11 +116,11 @@
     </header>
 
     <!-- Main Content Container -->
-    <main class="max-w-7xl w-full mx-auto px-4 py-4 sm:py-5 pb-28 lg:pb-8 flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-5 lg:items-start">
+    <main class="max-w-7xl w-full mx-auto px-4 py-4 sm:py-5 pb-28 md:pb-8 flex-1 md:grid md:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_380px] md:gap-5 md:items-start">
       <div class="min-w-0 space-y-4 sm:space-y-5">
 
         <!-- 0. Sales + Inventory Summary KPI Bar -->
-        <section class="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-2.5 sm:gap-3">
+        <section class="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-2.5 sm:gap-3">
             <button onclick="openSalesModal()" class="bg-gradient-to-br from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-2xl px-3.5 py-3 flex items-center justify-between text-left transition-colors shadow-sm text-white">
                 <div class="min-w-0">
                     <p class="text-[10px] sm:text-[11px] font-bold text-emerald-100 uppercase tracking-wider">Today's Sales</p>
@@ -243,7 +243,7 @@
             </div>
 
             <!-- Scrollable Item Grid with inline -1 / +1 stock controls -->
-            <div id="items-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pb-10">
+            <div id="items-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 pb-10">
                 <!-- Populated dynamically -->
             </div>
         </section>
@@ -252,8 +252,8 @@
       <!-- ===================================================== -->
       <!-- POS CART: sticky sidebar on desktop, bottom sheet on phone -->
       <!-- ===================================================== -->
-      <aside id="cart-wrap" class="hidden lg:block fixed inset-0 z-40 bg-slate-900/50 lg:bg-transparent lg:sticky lg:top-[84px] lg:inset-auto lg:z-auto" onclick="if (event.target === this) closeMobileCart()">
-        <div class="absolute bottom-0 inset-x-0 lg:relative bg-white rounded-t-3xl lg:rounded-3xl border border-slate-200 shadow-2xl lg:shadow-sm flex flex-col max-h-[85vh] lg:max-h-[calc(100vh-108px)] overflow-hidden">
+      <aside id="cart-wrap" class="hidden md:block fixed inset-0 z-40 bg-slate-900/50 md:bg-transparent md:sticky md:top-[84px] md:inset-auto md:z-auto" onclick="if (event.target === this) closeMobileCart()">
+        <div class="absolute bottom-0 inset-x-0 md:relative bg-white rounded-t-3xl md:rounded-3xl border border-slate-200 shadow-2xl md:shadow-sm flex flex-col max-h-[85vh] md:max-h-[calc(100vh-108px)] overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
                 <div>
                     <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
@@ -267,7 +267,7 @@
                 </div>
                 <div class="flex items-center gap-1">
                     <button onclick="confirmClearCart()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors">Clear</button>
-                    <button onclick="closeMobileCart()" class="lg:hidden p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <button onclick="closeMobileCart()" class="md:hidden p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>
                 </div>
@@ -295,7 +295,7 @@
     </main>
 
     <!-- Mobile floating cart bar -->
-    <button id="mobile-cart-bar" onclick="openMobileCart()" class="lg:hidden fixed bottom-3 inset-x-3 z-30 flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-900 text-white shadow-2xl active:scale-[0.99] transition-all">
+    <button id="mobile-cart-bar" onclick="openMobileCart()" class="md:hidden fixed bottom-3 inset-x-3 z-30 flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-900 text-white shadow-2xl active:scale-[0.99] transition-all">
         <span class="flex items-center gap-2 text-sm font-bold">🛒 <span id="mobile-cart-count">0 items</span></span>
         <span class="flex items-center gap-2.5">
             <span id="mobile-cart-total" class="text-lg font-black tabular-nums">₱0.00</span>
@@ -743,7 +743,7 @@
     </div>
 
     <!-- Toast Notification Container -->
-    <div id="toast-container" class="fixed bottom-24 lg:bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+    <div id="toast-container" class="fixed bottom-24 md:bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none"></div>
 
     <script>
         /* =========================================================
@@ -1237,12 +1237,12 @@
             card.innerHTML = `
                 <div class="${animate ? 'animate-pop' : ''} p-5 sm:p-6 space-y-5">
                     <!-- Top Row: Product Details & Huge Price -->
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div class="flex items-start gap-4 min-w-0">
                             <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center text-4xl sm:text-5xl shrink-0">
                                 ${icon}
                             </div>
-                            <div class="min-w-0 space-y-1.5">
+                            <div class="min-w-0 flex-1 space-y-1.5">
                                 <div class="flex flex-wrap items-center gap-2">
                                     ${renderStockBadge(item, 'lg')}
                                     <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
@@ -1269,8 +1269,8 @@
                         </div>
 
                         <!-- Right: Huge Bold Selling Price -->
-                        <div class="sm:text-right border-t sm:border-t-0 sm:border-l border-slate-100 pt-3 sm:pt-0 sm:pl-6 shrink-0 flex flex-col items-stretch sm:items-end gap-2.5">
-                            <div class="flex sm:flex-col items-baseline sm:items-end justify-between gap-1">
+                        <div class="lg:text-right border-t lg:border-t-0 lg:border-l border-slate-100 pt-3 lg:pt-0 lg:pl-6 shrink-0 flex flex-col items-stretch lg:items-end gap-2.5">
+                            <div class="flex lg:flex-col items-baseline lg:items-end justify-between gap-1">
                                 <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Selling Price</span>
                                 <div class="text-4xl sm:text-5xl font-black text-emerald-700 tracking-tight tabular-nums">
                                     ${formatPHP(item.price)}
@@ -2964,7 +2964,7 @@ function createRes(data, cb) {
         function closeReceipt() {
             document.getElementById('receipt-modal').classList.add('hidden');
             // On desktop, put the cursor back in the search box so the next scan goes straight in
-            if (window.matchMedia('(min-width: 1024px)').matches &&
+            if (window.matchMedia('(min-width: 768px)').matches &&
                 document.getElementById('sales-modal').classList.contains('hidden')) {
                 document.getElementById('search-input').focus();
             }
