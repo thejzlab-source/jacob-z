@@ -1316,6 +1316,29 @@
                 return;
             }
 
+            // Duplicate Validation: Check Barcode/SKU and Name + Variant (case-insensitive)
+            const norm = s => String(s || '').trim().toLowerCase();
+            const duplicateBarcode = data.barcode
+                ? items.find(i => i.id !== id && i.barcode && norm(i.barcode) === norm(data.barcode))
+                : null;
+            if (duplicateBarcode) {
+                showToast(`Duplicate barcode! "${duplicateBarcode.name}" already uses ${data.barcode}.`, 'warning');
+                document.getElementById('form-barcode').focus();
+                return;
+            }
+
+            const duplicateName = items.find(i =>
+                i.id !== id &&
+                norm(i.name) === norm(data.name) &&
+                norm(i.variant) === norm(data.variant)
+            );
+            if (duplicateName) {
+                const label = data.variant ? `${data.name} (${data.variant})` : data.name;
+                showToast(`"${label}" already exists in your inventory!`, 'warning');
+                document.getElementById('form-name').focus();
+                return;
+            }
+
             if (id) {
                 const idx = items.findIndex(i => i.id === id);
                 if (idx !== -1) {
